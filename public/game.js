@@ -2,16 +2,24 @@
 // Farm Village Online (Làng Nông Online) – logic giao diện. Mọi chữ hiển thị lấy từ i18n.js. Cảnh 3D nằm ở farm3d.js (window.Farm3D); nếu không có WebGL thì dùng lưới 2D bên dưới.
 (() => {
   const $ = (id) => document.getElementById(id);
+  const GC = window.GAME_CONFIG || {}, API = String(GC.apiBase || '').replace(/\/$/, ''); // bản build cổng game: API ở tên miền khác
   const T = (k, p) => (window.I18N ? window.I18N.t(k, p) : k);
   const PANELS = ['shop', 'barn', 'village', 'map', 'friends', 'chat'];
   const cropName = (k) => { const v = T('crop_' + k); return v === 'crop_' + k ? (cfg && cfg.crops[k] ? cfg.crops[k].name : k) : v; };
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* chế độ riêng tư */ } } };
   let village = null, mapC = null, panel = null, token = store.get('ln_token'), cfg = null, st = null, es = null, offset = 0, sel = null, visiting = null, visitFarm = null, retry = 1000;
+  // ----- Quảng cáo của cổng game (chỉ có ở bản build cổng game; trên website không có PortalAds nên mọi thứ là no-op) -----
+  const PA = window.PortalAds || null, T0 = Date.now(); let lastAd = 0, sells = 0, adPaused = false;
+  async function adBreak(reason) { // chỉ ở điểm nghỉ tự nhiên; không trong 60 giây đầu; tối đa 1 lần / 3 phút
+    if (!PA || !st || adPaused) return; const now = Date.now();
+    if (now - T0 < 60000 || now - lastAd < 180000) return; lastAd = now;
+    try { await PA.interstitial(reason); } catch { /* không có quảng cáo cũng không sao */ }
+  }
   let lastOnline = [], F = null, use2d = false, unread = 0, lastLevel = 0, toastT = 0, muted = store.get('ln_mute') === '1', actx = null;
 
   const api = async (path, body, method) => {
     let r;
-    try { r = await fetch(path, { method: method || (body ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
+    try { r = await fetch(API + path, { method: method || (body ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
     catch { return { error: 'network' }; }
     const j = await r.json().catch(() => ({ error: 'bad_response' }));
     if (r.status === 401 && token && path !== '/api/login') logout(true);
@@ -29,7 +37,7 @@
   const NOTES = { plant: [[180, 0.1, 'sine', 90]], water: [[700, 0.07, 'triangle', 1100], [900, 0.09, 'triangle', 1400]], harvest: [[660, 0.08, 'triangle'], [990, 0.14, 'triangle']],
     coin: [[1320, 0.06, 'square'], [1760, 0.12, 'square']], buy: [[520, 0.06, 'triangle'], [780, 0.08, 'triangle']], err: [[150, 0.16, 'sawtooth', 110]], level: [[523, 0.1, 'triangle'], [659, 0.1, 'triangle'], [784, 0.1, 'triangle'], [1047, 0.22, 'triangle']], tap: [[440, 0.04, 'sine']] };
   function sfx(kind) {
-    if (muted || !NOTES[kind]) return;
+    if (muted || adPaused || !NOTES[kind]) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = actx || new AC(); if (actx.state === 'suspended') actx.resume();
       let t = actx.currentTime;
@@ -84,6 +92,7 @@
     if (window.I18N) await window.I18N.ready;
     cfg = await api('/api/config');
     if (!cfg.crops) { cfg = null; setTimeout(boot, 4000); return; }
+    if (PA) PA.loadingDone();
     if (token) enter();
   }
   async function auth(kind) {
@@ -102,13 +111,13 @@
     lastLevel = me.state.level; st = me.state;
     if (F) F.setMode('game');
     apply(me.state); renderVillage(me.village); renderOnline(me.online); $('chatlog').textContent = ''; me.chat.forEach((m) => addChat(m, true)); unread = 0; paintBadges();
-    connect(); loadBoard(); layout(); window.scrollTo(0, 0);
+    connect(); loadBoard(); layout(); window.scrollTo(0, 0); if (PA) PA.gameplayStart();
   }
   async function connect() {
     if (es) es.close();
     const t = await api('/api/ticket', {});
     if (!t.ticket) { if (token) { setTimeout(connect, retry); retry = Math.min(retry * 2, 30000); } return; }
-    es = new EventSource('/api/stream?ticket=' + encodeURIComponent(t.ticket));
+    es = new EventSource(API + '/api/stream?ticket=' + encodeURIComponent(t.ticket));
     es.addEventListener('state', (e) => { retry = 1000; apply(JSON.parse(e.data)); });
     es.addEventListener('village', (e) => renderVillage(JSON.parse(e.data)));
     es.addEventListener('online', (e) => renderOnline(JSON.parse(e.data)));
@@ -118,6 +127,7 @@
   }
   function logout(silent) {
     if (!silent && token) api('/api/logout', {});
+    if (PA) PA.gameplayStop();
     token = null; store.set('ln_token', null); if (es) es.close(); st = null; visiting = null; sel = null; closePanel();
     $('visit-bar').hidden = true; $('game').hidden = true; $('landing').hidden = false; $('farm2d').hidden = true; document.body.classList.replace('is-game', 'is-title');
     if (F) { F.setMode('title'); F.demo(); layout(); } else if (use2d) $('loader').hidden = false;
@@ -131,7 +141,7 @@
     const pct = Math.max(0, Math.min(100, ((s.xp - s.xpThis) / (s.xpNext - s.xpThis)) * 100));
     $('hud-xp').style.width = pct + '%'; $('hud-xpbar').setAttribute('aria-valuenow', String(Math.round(pct)));
     if (s.coins !== prevCoins) { const c = $('hud-coins').parentElement; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
-    if (lastLevel && s.level > lastLevel) { toast(T('levelup', { n: s.level })); sfx('level'); }
+    if (lastLevel && s.level > lastLevel) { toast(T('levelup', { n: s.level })); sfx('level'); setTimeout(() => adBreak('level_up'), 1500); }
     lastLevel = s.level;
     if (!sel || !(s.seeds[sel] > 0)) sel = Object.keys(cfg.crops).find((k) => s.seeds[k] > 0) || null;
     renderSeedbar(); renderBarn(); renderShop(); renderGive(); paintBadges();
@@ -216,7 +226,7 @@
     for (const [k, n] of Object.entries(st.produce)) {
       if (!n || !cfg.crops[k]) continue; any = true; const c = cfg.crops[k], q = Math.min(n, 99), row = el('div', 'row');
       const info = el('div', 'row-info'); info.append(el('b', '', `${c.emoji} ${cropName(k)} ×${n}`), el('small', '', T('barn_row', { p: c.sellPrice })));
-      const bs = el('div', 'row-btns'); bs.append(btn('btn sm gold', T('sell', { n: q, p: q * c.sellPrice }), () => act({ type: 'sell', item: k, qty: q }, (r) => { sfx('coin'); toast(`+${r.gain}🪙`); loadBoard(); })));
+      const bs = el('div', 'row-btns'); bs.append(btn('btn sm gold', T('sell', { n: q, p: q * c.sellPrice }), () => act({ type: 'sell', item: k, qty: q }, (r) => { sfx('coin'); toast(`+${r.gain}🪙`); loadBoard(); if (++sells % 3 === 0) setTimeout(() => adBreak('sell'), 800); })));
       row.append(info, bs); d.appendChild(row);
     }
     if (!any) d.appendChild(el('p', 'empty', T('barn_empty')));
@@ -295,7 +305,7 @@
     $('visit-bar').hidden = false; $('visit-label').textContent = T('visit_label', { name: visiting, lv: r.farm.level }); visitFarm.level = r.farm.level;
     renderSeedbar(); syncView(); layout(); if (!quiet) { sfx('tap'); if (F) F.resetView(); }
   }
-  function home() { if (!visiting) return; visiting = null; $('visit-bar').hidden = true; apply(st); layout(); }
+  function home() { if (!visiting) return; visiting = null; $('visit-bar').hidden = true; apply(st); layout(); adBreak('return_home'); }
   function addChat(m, old) {
     const log = $('chatlog'), line = el('div'); line.appendChild(el('b', '', m.from + ': ')); line.appendChild(document.createTextNode(m.text));
     log.appendChild(line); while (log.children.length > 80) log.removeChild(log.firstChild); log.scrollTop = log.scrollHeight;
@@ -323,6 +333,10 @@
   setInterval(() => { if (visiting && token && !document.hidden) openFarm(visiting, true); }, 15000);
   setInterval(() => { if (token && panel === 'friends' && !document.hidden) loadBoard(); }, 60000);
   paintSound();
+  if (PA) PA.init({ // quảng cáo đang hiện: tắt tiếng, dừng vẽ 3D; xong thì chạy lại
+    pause: () => { adPaused = true; try { if (actx) actx.suspend(); } catch { /* */ } if (F) F.stop(); },
+    resume: () => { adPaused = false; try { if (actx) actx.resume(); } catch { /* */ } if (F) F.start(); },
+  });
   if (window.I18N) { document.querySelectorAll('select.lang-sel').forEach((s) => window.I18N.picker(s)); if (F) F.setFormat(fmt); }
   window.addEventListener('i18n:change', () => { // đổi ngôn ngữ: vẽ lại mọi phần chữ do JS tạo
     if (F) F.setFormat(fmt);
@@ -334,7 +348,7 @@
     if (visiting && visitFarm) { $('visit-label').textContent = T('visit_label', { name: visiting, lv: visitFarm.level }); syncView(); }
     $('farm2d').replaceChildren(); renderFarm2d(); layout();
   });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  if (!GC.portal && 'serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   if (window.Farm3D) attach3d();
   boot();
 })();

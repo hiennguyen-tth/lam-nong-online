@@ -137,3 +137,30 @@ test('i18n: trang chủ mặc định tiếng Anh, ?lang= dựng sẵn đúng ng
   const man = await (await fetch(base + '/manifest.webmanifest')).json(); assert.match(man.name, /Farm Village Online/);
   await app.close();
 });
+
+test('CORS cho API (bản build cổng game gọi từ tên miền khác); trang tĩnh không mở CORS', async () => {
+  const { app, base } = await boot();
+  const pre = await fetch(base + '/api/action', { method: 'OPTIONS', headers: { Origin: 'https://html5.gamemonetize.co', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' } });
+  assert.equal(pre.status, 204); assert.equal(pre.headers.get('access-control-allow-origin'), '*'); assert.match(pre.headers.get('access-control-allow-headers'), /Authorization/);
+  const cfg = await fetch(base + '/api/config', { headers: { Origin: 'https://example.org' } }); assert.equal(cfg.headers.get('access-control-allow-origin'), '*');
+  assert.equal((await fetch(base + '/api/me')).headers.get('access-control-allow-origin'), '*');
+  assert.equal((await fetch(base + '/')).headers.get('access-control-allow-origin'), null);
+  assert.equal((await fetch(base + '/healthz', { method: 'OPTIONS' })).status, 204);
+  await app.close();
+});
+
+test('website không tải SDK cổng game; bản build cổng game tự chứa, đường dẫn tương đối', async () => {
+  const pub = path.join(__dirname, '..', 'public');
+  assert.ok(!fs.existsSync(path.join(pub, 'portal-ads.js')) && !fs.existsSync(path.join(pub, 'game-config.js')));
+  const { app, base } = await boot(); const html = await (await fetch(base + '/')).text(); await app.close();
+  assert.ok(!/portal-ads|game-config|gamemonetize|playgama|crazygames/i.test(html));
+  const { execFileSync } = require('node:child_process');
+  const outDir = path.join(tmp(), 'generic');
+  execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'build-portal.js'), 'generic'], { env: { ...process.env, API_BASE: 'https://api.example.org', PORTAL_OUT: outDir }, stdio: 'pipe' });
+  const dist = outDir, idx = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  assert.match(fs.readFileSync(path.join(dist, 'game-config.js'), 'utf8'), /"apiBase":"https:\/\/api\.example\.org","portal":"generic"/);
+  assert.ok(!/(src|href)="\/(?!\/)/.test(idx), 'không còn đường dẫn tuyệt đối'); assert.ok(!/%[A-Z_:]+%/.test(idx)); assert.ok(!/hreflang|application\/ld\+json|"ads\.js|id="guide"/.test(idx));
+  assert.ok(idx.indexOf('game-config.js') < idx.indexOf('game.js'));
+  for (const f of ['sw.js', 'sitemap.xml', 'ads.txt', 'lien-he.html']) assert.ok(!fs.existsSync(path.join(dist, f)), f);
+  for (const f of ['portal-ads.js', 'farm3d.js', 'vendor/three-0.160.0.module.min.js', 'i18n/en.json', 'fonts/baloo-2-latin-800-normal.woff2']) assert.ok(fs.existsSync(path.join(dist, f)), f);
+});

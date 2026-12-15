@@ -1,5 +1,5 @@
 'use strict';
-// Farm Village Online – i18n. Dictionaries live in /i18n/<code>.json (en.json is the master list of keys).
+// Farm Village Online – i18n. Dictionaries live in i18n/<code>.json (en.json is the master list of keys).
 // Language choice: ?lang= → saved choice (localStorage) → browser languages → English.
 (() => {
   const LANGS = [['en', 'English'], ['vi', 'Tiếng Việt'], ['es', 'Español'], ['pt-BR', 'Português (Brasil)'], ['id', 'Bahasa Indonesia'], ['fr', 'Français'],
@@ -15,7 +15,7 @@
   const detect = () => match(new URLSearchParams(location.search).get('lang')) || match(store.get('ln_lang'))
     || (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]).map(match).find(Boolean) || 'en';
   const cache = {};
-  const load = (c) => cache[c] || (cache[c] = fetch(`/i18n/${c}.json?v=${V}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+  const load = (c) => cache[c] || (cache[c] = fetch(`i18n/${c}.json?v=${V}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
   let en = {}, dict = {}, cur = 'en';
   const t = (k, p) => {
     let s = dict[k]; if (s == null) s = en[k]; if (s == null) return k;

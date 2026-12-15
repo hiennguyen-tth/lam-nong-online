@@ -11,6 +11,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const GZIP = new Set(['.html', '.js', '.mjs', '.css', '.txt', '.xml', '.json', '.svg', '.webmanifest']);
+// API cho phép gọi từ mọi nguồn (bản build trên cổng game chạy ở tên miền khác). An toàn vì xác thực bằng Bearer token, không dùng cookie.
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' };
 const BASE_SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' };
 // CSP mặc định rất chặt (chỉ 'self'). Chỉ nới khi chủ trang chủ động bật quảng cáo (adsPub) hoặc cho phép cổng game nhúng iframe (frameAncestors).
 function buildSecurityHeaders({ adsPub = '', frameAncestors = [] } = {}) {
@@ -106,7 +108,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     if (hops) { const x = String(req.headers['x-forwarded-for'] || '').split(',').map((t) => t.trim()).filter(Boolean); if (x.length >= hops) return A.ipKey(x[x.length - hops]); }
     return A.ipKey(req.socket.remoteAddress || '?');
   };
-  const send = (res, code, obj, extra = {}) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...SEC, ...extra }); res.end(JSON.stringify(obj)); };
+  const send = (res, code, obj, extra = {}) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...SEC, ...CORS, ...extra }); res.end(JSON.stringify(obj)); };
   const readJson = (req) => new Promise((resolve, reject) => {
     let n = 0; const chunks = [];
     req.on('data', (c) => { n += c.length; if (n > 4096) { if (n - c.length <= 4096) reject(new Error('too_big')); } else chunks.push(c); });
@@ -288,7 +290,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     if ((streams.get(tk.name) || { size: 0 }).size >= 5) return send(res, 429, { error: 'too_many_streams' });
     if ((streamLimit.get(ip) || 0) >= 20) return send(res, 429, { error: 'too_many_streams' });
     streamLimit.set(ip, (streamLimit.get(ip) || 0) + 1);
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no', ...SEC });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no', ...SEC, ...CORS });
     res.write('retry: 3000\n\n');
     const first = !streams.has(tk.name);
     if (first) streams.set(tk.name, new Set());
@@ -335,6 +337,8 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://x');
+      const isApi = url.pathname === '/healthz' || url.pathname.startsWith('/api/');
+      if (isApi && req.method === 'OPTIONS') { res.writeHead(204, { ...CORS, 'Content-Length': '0' }); return res.end(); }
       if (url.pathname === '/api/stream') return stream(req, res, url);
       if (url.pathname === '/healthz' || url.pathname.startsWith('/api/')) return await api(req, res, url);
       return serveStatic(req, res, url);
@@ -360,4 +364,4 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   async function close() { clearInterval(timer); for (const s of streams.values()) for (const r of s) r.end(); await new Promise((r) => server.close(r)); saving = false; await flush(); }
   return { server, flush, close, players, village };
 }
-module.exports = { createApp, buildSecurityHeaders };
+module.exports = { createApp, buildSecurityHeaders, localize };

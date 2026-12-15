@@ -31,6 +31,13 @@ Game không có thư viện ngoài và **không cần Docker**: Render chạy th
 4. Mở trang, bật DevTools → Console: nếu thấy lỗi "Refused to load … Content Security Policy" thì thêm tên miền bị chặn vào `buildSecurityHeaders` trong `src/app.js`. Phần CSP cho quảng cáo chưa thử được với tài khoản thật.
 5. Cập nhật `public/chinh-sach.html` (mục Quảng cáo) trước khi bật; người dùng ở EU/UK cần thêm hộp xin đồng ý cookie (CMP) theo yêu cầu của Google.
 
+## Bản build cho cổng game (zip tự chứa, có SDK quảng cáo)
+- `scripts/build-portal.sh all` (hoặc một trong `gamemonetize`, `gamedistribution`, `playgama`, `crazygames`, `generic`) → `dist/farm-village-<cổng>.zip` (index.html ở gốc zip, ~30 tệp, ~400 KB). Thư mục `dist/` không đưa lên git.
+- Bản zip gọi API ở `https://lam-nong-online.onrender.com` (đổi bằng biến `API_BASE=...`). Máy chủ đã bật CORS cho `/api/*` (xác thực bằng Bearer token, không cookie). Tài khoản lưu theo tên miền: người chơi trên cổng game có tài khoản riêng nhưng dùng chung làng, chat, bảng xếp hạng với website.
+- Quảng cáo: `portal/portal-ads.js` (chỉ có trong zip, website không tải SDK nào). Game ID: GameMonetize `wzz4f35waez79heqpa60adghn35p44wo`, GameDistribution `ff07c1f17fe6451dbb769dac85e3f01f` (trong `scripts/build-portal.js`). Quảng cáo xen kẽ chỉ ở điểm nghỉ: lên cấp, mỗi lần bán thứ 3, khi rời vườn bạn về nhà; không trong 60 giây đầu, tối đa 1 lần/3 phút; khi quảng cáo chạy game tắt tiếng và dừng vẽ 3D.
+- Bản zip bỏ: phần hướng dẫn/SEO, service worker, AdSense, trang liên hệ, mọi link ra ngoài (giữ trang chính sách quyền riêng tư).
+- Chưa thử được với SDK thật (môi trường build chặn các tên miền SDK); hãy dùng công cụ test/QA của từng cổng sau khi tải zip lên.
+
 ## Đăng lên cổng game (itch.io, CrazyGames…)
 - Mặc định trang **cấm nhúng iframe** (chống clickjacking). Để cổng game nhúng được, đặt biến môi trường `FRAME_ANCESTORS` trên Render bằng danh sách gốc https cách nhau bởi dấu cách, vd `https://itch.io https://*.itch.io https://html-classic.itch.zone https://*.crazygames.com` (kiểm tra đúng tên miền mà cổng dùng để nhúng).
 - itch.io: tạo project loại HTML, dùng một trang `index.html` nhỏ chứa iframe trỏ về URL game (hoặc chọn "external link"). itch.io không trả tiền quảng cáo; thu nhập đến từ ủng hộ/bán hàng.
