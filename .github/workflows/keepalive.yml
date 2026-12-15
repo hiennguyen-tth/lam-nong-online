@@ -1,0 +1,27 @@
+# Giữ máy chủ Render (gói Free) không ngủ: gọi /healthz mỗi 10 phút.
+# Không cần secret. Lịch của GitHub Actions có thể trễ vài phút khi GitHub bận.
+name: keepalive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /healthz
+        run: |
+          # Lần gọi đầu có thể mất ~1 phút nếu máy chủ đang ngủ → timeout rộng + thử lại.
+          curl --fail --silent --show-error --location \
+            --max-time 120 --retry 4 --retry-delay 15 --retry-all-errors \
+            --user-agent "keepalive-github-actions" \
+            https://lam-nong-online.onrender.com/healthz

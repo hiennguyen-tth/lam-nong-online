@@ -8,9 +8,31 @@ Game không có thư viện ngoài và **không cần Docker**: Render chạy th
 4. Mở `https://<tên>.onrender.com/healthz` phải thấy `{"ok":true,...}`.
 5. **SEO**: vào Google Search Console → thêm site → gửi `https://<url>/sitemap.xml`. Nên mua tên miền riêng và đặt vào `BASE_URL`.
 
+## Giữ máy chủ không ngủ (keep-alive)
+- `.github/workflows/keepalive.yml` gọi `https://lam-nong-online.onrender.com/healthz` mỗi 10 phút (có thử lại, không cần secret). Chỉ cần đẩy repo lên GitHub là chạy; xem/bấm chạy tay ở tab **Actions → keepalive → Run workflow**. Đổi tên miền thì sửa URL trong file này.
+- Lịch của GitHub Actions có thể trễ 5–20 phút lúc cao điểm, nên thỉnh thoảng máy chủ vẫn ngủ; muốn chắc hơn thì thêm một dịch vụ ping miễn phí (vd UptimeRobot, 5 phút/lần) vào cùng URL. GitHub tự tắt lịch nếu repo công khai không có hoạt động trong 60 ngày – khi đó vào tab Actions bật lại.
+- **Hạn mức Render Free: 750 giờ chạy/tháng cho cả workspace.** Một dịch vụ thức 24/7 dùng ~744 giờ. Nếu giữ thức **hai** game cùng lúc trong một workspace thì sẽ hết giờ vào khoảng giữa tháng và Render tạm ngưng mọi dịch vụ Free đến đầu tháng sau. Hãy chỉ giữ thức một game, đặt mỗi game ở một workspace riêng, hoặc nâng gói.
+
+## Giao diện 3D
+- Cảnh 3D ở `public/farm3d.js` (ES module, không cần build), dùng Three.js r160 đặt sẵn tại `public/vendor/three-0.160.0.module.min.js` (giấy phép MIT kèm theo). Phông tiêu đề Baloo 2 (OFL) ở `public/fonts/`. Không gọi CDN hay Google Fonts.
+- Máy không có WebGL sẽ tự dùng lưới 2D. Gỡ lỗi/chụp ảnh: mở `/?noloop=1` rồi gọi `window.__renderOnce(t)` để vẽ từng khung hình.
+- Nâng cấp Three.js: `npm pack three@<phiên bản>` ở thư mục tạm, chép `build/three.module.min.js` vào `public/vendor/` với tên có số phiên bản, sửa đường dẫn trong `farm3d.js`, `index.html` (modulepreload) và `test/static.test.js`.
+
+## Bật quảng cáo (mặc định TẮT)
+1. Đăng ký Google AdSense, thêm site và chờ duyệt. Tạo 2 đơn vị quảng cáo hiển thị (display) và lấy mã `data-ad-slot` của từng cái.
+2. Sửa `public/ads-config.js`: điền `publisherId: 'ca-pub-…'`, `slots.belowGame` (băng dưới khung game) và `slots.inContent` (trong phần hướng dẫn). Ô nào để trống thì ô đó không hiện.
+3. Deploy lại. Khi có `publisherId`, máy chủ tự (a) nới Content-Security-Policy cho các tên miền quảng cáo của Google và (b) trả `/ads.txt` đúng dòng `google.com, pub-…, DIRECT, f08c47fec0942fa0`. (Có thể dùng biến môi trường `ADSENSE_PUB=pub-…` thay cho bước ads.txt.)
+4. Mở trang, bật DevTools → Console: nếu thấy lỗi "Refused to load … Content Security Policy" thì thêm tên miền bị chặn vào `buildSecurityHeaders` trong `src/app.js`. Phần CSP cho quảng cáo chưa thử được với tài khoản thật.
+5. Cập nhật `public/chinh-sach.html` (mục Quảng cáo) trước khi bật; người dùng ở EU/UK cần thêm hộp xin đồng ý cookie (CMP) theo yêu cầu của Google.
+
+## Đăng lên cổng game (itch.io, CrazyGames…)
+- Mặc định trang **cấm nhúng iframe** (chống clickjacking). Để cổng game nhúng được, đặt biến môi trường `FRAME_ANCESTORS` trên Render bằng danh sách gốc https cách nhau bởi dấu cách, vd `https://itch.io https://*.itch.io https://html-classic.itch.zone https://*.crazygames.com` (kiểm tra đúng tên miền mà cổng dùng để nhúng).
+- itch.io: tạo project loại HTML, dùng một trang `index.html` nhỏ chứa iframe trỏ về URL game (hoặc chọn "external link"). itch.io không trả tiền quảng cáo; thu nhập đến từ ủng hộ/bán hàng.
+- CrazyGames, GameDistribution, Poki… chia doanh thu quảng cáo nhưng **phải tích hợp SDK riêng của họ và qua duyệt**; AdSense thường không được dùng trong bản đăng trên các cổng này. Bản hiện tại chưa tích hợp SDK cổng nào.
+
 ## Lưu ý trung thực
-- Render free ngủ sau ~15 phút không có người vào, lần đầu vào lại chờ ~30–60 giây. Game có tự kết nối lại. Muốn đỡ ngủ: dùng dịch vụ ping miễn phí (vd UptimeRobot) gọi `/healthz` mỗi 10 phút (vẫn nằm trong hạn mức giờ free của Render, xem điều khoản hiện hành).
+- Render free ngủ sau ~15 phút không có người vào, lần đầu vào lại chờ ~30–60 giây. Game có tự kết nối lại. Xem mục keep-alive ở trên.
 - Không đặt Upstash thì dữ liệu lưu file và **mất khi host khởi động lại**.
 - Chỉ chạy **1 instance** (trạng thái game nằm trong RAM, ghi nền mỗi 5 giây và khi tắt).
-- `og.svg`: Facebook/Zalo không hiển thị ảnh SVG; hãy thay bằng ảnh PNG 1200×630 và sửa `og:image`.
+- `public/og.png` (1200×630) là ảnh chụp cảnh 3D thật; sau khi deploy có thể kiểm tra ở Facebook Sharing Debugger.
 - Chạy local: `npm start` (cổng 3000). Test: `npm test`.

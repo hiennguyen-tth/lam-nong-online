@@ -1,0 +1,100 @@
+'use strict';
+// Kiểm tra phần tĩnh: thư viện 3D, nén, cache, CSP, SEO trung thực, quảng cáo tắt mặc định.
+const test = require('node:test'); const assert = require('node:assert/strict');
+const os = require('node:os'); const fs = require('node:fs'); const path = require('node:path');
+const { createApp } = require('../src/app'); const { fileStore } = require('../src/store');
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ln-s-'));
+async function boot(opts = {}) {
+  const app = await createApp({ store: fileStore(tmp()), env: { BASE_URL: 'https://lamnong.example', ...(opts.env || {}) }, ...(opts.publicDir ? { publicDir: opts.publicDir } : {}) });
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  return { app, base: `http://127.0.0.1:${app.server.address().port}` };
+}
+
+test('three.js vendor: đúng MIME, có gzip, cache vĩnh viễn; tệp con thư mục được phục vụ', async () => {
+  const { app, base } = await boot();
+  const r = await fetch(base + '/vendor/three-0.160.0.module.min.js', { headers: { 'Accept-Encoding': 'gzip' } });
+  assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /^text\/javascript/);
+  assert.equal(r.headers.get('content-encoding'), 'gzip'); assert.match(r.headers.get('cache-control'), /immutable/); assert.match(r.headers.get('vary'), /Accept-Encoding/);
+  assert.match(await r.text(), /SPDX-License-Identifier: MIT/);
+  const raw = await fetch(base + '/vendor/three-0.160.0.module.min.js', { headers: { 'Accept-Encoding': 'identity' } });
+  assert.equal(raw.headers.get('content-encoding'), null); assert.ok(Number(raw.headers.get('content-length')) > 500_000);
+  for (const [p, type] of [['/farm3d.js', /javascript/], ['/fonts/baloo-2-vietnamese-800-normal.woff2', /font\/woff2/], ['/icons/icon-512.png', /image\/png/], ['/manifest.webmanifest', /manifest\+json/], ['/sw.js', /javascript/], ['/og.png', /image\/png/]]) {
+    const x = await fetch(base + p); assert.equal(x.status, 200, p); assert.match(x.headers.get('content-type'), type, p); assert.equal(x.headers.get('x-content-type-options'), 'nosniff');
+  }
+  for (const p of ['/vendor/', '/vendor', '/%2e%2e/package.json', '/vendor/..%2f..%2fpackage.json', '/vendor/%2e%2e/%2e%2e/server.js', '/.gitignore']) assert.equal((await fetch(base + p)).status, 404, p);
+  await app.close();
+});
+
+test('ETag → 304, HTML/JS không bị cache cứng', async () => {
+  const { app, base } = await boot();
+  const a = await fetch(base + '/game.js'); const tag = a.headers.get('etag'); assert.ok(tag); assert.equal(a.headers.get('cache-control'), 'no-cache');
+  const b = await fetch(base + '/game.js', { headers: { 'If-None-Match': tag } }); assert.equal(b.status, 304);
+  assert.equal((await fetch(base + '/')).headers.get('cache-control'), 'no-cache');
+  const h = await fetch(base + '/style.css', { method: 'HEAD' }); assert.equal(h.status, 200); assert.equal(await h.text(), '');
+  await app.close();
+});
+
+test('trang chủ: CSP chặt, không script/style nội tuyến, 3D nạp bằng module', async () => {
+  const { app, base } = await boot();
+  const r = await fetch(base + '/'); const html = await r.text(); const csp = r.headers.get('content-security-policy');
+  assert.match(csp, /script-src 'self';/); assert.match(csp, /style-src 'self';/); assert.match(csp, /frame-ancestors 'none'/); assert.ok(!/unsafe|google/.test(csp));
+  assert.equal(r.headers.get('x-frame-options'), 'DENY');
+  assert.ok(!/\sstyle="/.test(html), 'không dùng style nội tuyến'); assert.ok(!/<style/.test(html)); assert.ok(!/\son[a-z]+="/.test(html), 'không dùng handler nội tuyến');
+  for (const m of html.matchAll(/<script\b([^>]*)>/g)) assert.ok(/\ssrc="\/[^"]+"/.test(m[1]) || /application\/ld\+json/.test(m[1]), 'script phải có src cùng gốc: ' + m[0]);
+  assert.match(html, /<script type="module" src="\/farm3d\.js"/); assert.match(html, /rel="modulepreload" href="\/vendor\/three-0\.160\.0\.module\.min\.js"/);
+  assert.match(html, /<canvas id="scene"[^>]*aria-label=/); assert.match(html, /rel="manifest"/); assert.match(html, /name="viewport"/);
+  assert.ok(!/fonts\.googleapis|googlesyndication|https?:\/\/cdn\./.test(html), 'không gọi tài nguyên bên ngoài');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'farm3d.js'), 'utf8'), /from '\.\/vendor\/three-0\.160\.0\.module\.min\.js'/);
+  await app.close();
+});
+
+test('SEO trung thực: JSON-LD hợp lệ, không có đánh giá giả, FAQ khớp nội dung hiển thị', async () => {
+  const { app, base } = await boot();
+  const html = await (await fetch(base + '/')).text();
+  const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1]);
+  const types = ld['@graph'].flatMap((n) => [].concat(n['@type']));
+  for (const t of ['WebSite', 'VideoGame', 'WebApplication', 'FAQPage']) assert.ok(types.includes(t), t);
+  assert.ok(!/aggregateRating|"review"|ratingValue|reviewCount/i.test(JSON.stringify(ld)), 'không được có dữ liệu đánh giá');
+  const game = ld['@graph'].find((n) => [].concat(n['@type']).includes('VideoGame'));
+  assert.equal(game.url, 'https://lamnong.example/'); assert.equal(game.image, 'https://lamnong.example/og.png'); assert.equal(game.offers.price, '0');
+  const faq = ld['@graph'].find((n) => n['@type'] === 'FAQPage'); assert.ok(faq.mainEntity.length >= 4);
+  for (const q of faq.mainEntity) { assert.ok(html.includes(`<h3>${q.name}</h3>`), 'câu hỏi phải hiển thị trên trang: ' + q.name); assert.ok(html.includes(`<p>${q.acceptedAnswer.text}</p>`), 'câu trả lời phải hiển thị: ' + q.name); }
+  assert.equal((html.match(/<h1>/g) || []).length, 1); assert.match(html, /property="og:image" content="https:\/\/lamnong\.example\/og\.png"/); assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  const png = Buffer.from(await (await fetch(base + '/og.png')).arrayBuffer()); assert.equal(png.readUInt32BE(16), 1200); assert.equal(png.readUInt32BE(20), 630);
+  const man = await (await fetch(base + '/manifest.webmanifest')).json(); assert.equal(man.lang, 'vi'); assert.equal(man.display, 'standalone');
+  for (const ic of man.icons) assert.equal((await fetch(base + ic.src)).status, 200, ic.src);
+  const sm = await (await fetch(base + '/sitemap.xml')).text(); assert.match(sm, /<loc>https:\/\/lamnong\.example\/<\/loc>/); assert.ok(!sm.includes('%BASE_URL%'));
+  for (const p of ['/chinh-sach.html', '/chinh-sach', '/lien-he.html']) { const t = await (await fetch(base + p)).text(); assert.match(t, /lang="vi"/); assert.match(t, /<h1>/); }
+  assert.match(await (await fetch(base + '/chinh-sach.html')).text(), /quảng cáo/i);
+  await app.close();
+});
+
+test('quảng cáo: tắt mặc định; chỉ nới CSP và phục vụ ads.txt khi có publisherId', async () => {
+  const off = await boot();
+  const cfg = fs.readFileSync(path.join(__dirname, '..', 'public', 'ads-config.js'), 'utf8'); assert.match(cfg, /publisherId:\s*''/, 'kho mã phải để trống publisherId');
+  const adsTxt = await (await fetch(off.base + '/ads.txt')).text(); assert.ok(adsTxt.split('\n').every((l) => !l.trim() || l.startsWith('#')), 'ads.txt mặc định chỉ có chú thích');
+  const html = await (await fetch(off.base + '/')).text();
+  assert.equal((html.match(/class="ad-slot" hidden/g) || []).length, 2, 'hai khung quảng cáo ẩn sẵn'); assert.ok(!html.includes('adsbygoogle'));
+  await off.app.close();
+  const dir = tmp(); fs.writeFileSync(path.join(dir, 'index.html'), '<!DOCTYPE html><title>x</title>');
+  fs.writeFileSync(path.join(dir, 'ads-config.js'), "window.ADS_CONFIG = { publisherId: 'ca-pub-1234567890123456', slots: { belowGame: '1111111111', inContent: '' } };");
+  const on = await boot({ publicDir: dir }); const r = await fetch(on.base + '/'); const csp = r.headers.get('content-security-policy');
+  assert.match(csp, /script-src 'self' https:\/\/pagead2\.googlesyndication\.com/); assert.match(csp, /frame-src /); assert.match(csp, /frame-ancestors 'none'/);
+  assert.equal(await (await fetch(on.base + '/ads.txt')).text(), 'google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n');
+  await on.app.close();
+  const env = await boot({ env: { ADSENSE_PUB: 'pub-9999999999999999' } }); assert.match(await (await fetch(env.base + '/ads.txt')).text(), /^google\.com, pub-9999999999999999, DIRECT/); await env.app.close();
+});
+
+test('FRAME_ANCESTORS: mặc định cấm nhúng; chỉ cho phép đúng các gốc https được khai báo', async () => {
+  const a = await boot({ env: { FRAME_ANCESTORS: 'https://itch.io https://*.crazygames.com javascript:alert(1) http://evil.example *' } });
+  const r = await fetch(a.base + '/'); const csp = r.headers.get('content-security-policy');
+  assert.match(csp, /frame-ancestors 'self' https:\/\/itch\.io https:\/\/\*\.crazygames\.com;/); assert.equal(r.headers.get('x-frame-options'), null);
+  assert.match((await fetch(a.base + '/healthz')).headers.get('content-security-policy'), /frame-ancestors 'self' https:\/\/itch\.io/);
+  await a.app.close();
+});
+
+test('keep-alive: workflow gọi /healthz mỗi 10 phút, không dùng secret', () => {
+  const y = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'keepalive.yml'), 'utf8');
+  assert.match(y, /cron: "\*\/10 \* \* \* \*"/); assert.match(y, /workflow_dispatch/); assert.match(y, /https:\/\/lam-nong-online\.onrender\.com\/healthz/); assert.match(y, /--retry \d/); assert.ok(!/secrets\./.test(y));
+});

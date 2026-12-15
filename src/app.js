@@ -2,16 +2,32 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const C = require('./game/config');
 const E = require('./game/engine');
 const A = require('./auth');
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
-const SEC = {
-  'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-};
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+const GZIP = new Set(['.html', '.js', '.mjs', '.css', '.txt', '.xml', '.json', '.svg', '.webmanifest']);
+const BASE_SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' };
+// CSP mặc định rất chặt (chỉ 'self'). Chỉ nới khi chủ trang chủ động bật quảng cáo (adsPub) hoặc cho phép cổng game nhúng iframe (frameAncestors).
+function buildSecurityHeaders({ adsPub = '', frameAncestors = [] } = {}) {
+  const G = 'https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com https://*.adtrafficquality.google https://*.gstatic.com';
+  const fa = frameAncestors.length ? `'self' ${frameAncestors.join(' ')}` : "'none'";
+  const csp = adsPub
+    ? `default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' ${G}; connect-src 'self' ${G}; frame-src ${G}; frame-ancestors ${fa}; base-uri 'none'; form-action 'self'`
+    : `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors ${fa}; base-uri 'none'; form-action 'self'`;
+  return { ...BASE_SEC, ...(frameAncestors.length ? {} : { 'X-Frame-Options': 'DENY' }), 'Content-Security-Policy': csp };
+}
+function listFiles(dir, prefix = '', out = new Map(), depth = 0) { // public/ và thư mục con (vendor, fonts, icons)
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue;
+    if (e.isDirectory()) { if (depth < 3) listFiles(path.join(dir, e.name), prefix + '/' + e.name, out, depth + 1); } else if (e.isFile()) out.set(prefix + '/' + e.name, path.join(dir, e.name));
+  }
+  return out;
+}
 
 async function createApp({ store, env = process.env, now = () => Date.now(), publicDir = path.join(__dirname, '..', 'public') }) {
   const baseUrl = (env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -49,8 +65,13 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   const authLimit = new A.WindowLimiter(10, 60_000);
   const regLimit = new A.WindowLimiter(C.REGISTER_PER_IP_DAY, 24 * 3600_000);
   const streamLimit = new Map();                 // ip -> count
-  const staticFiles = new Map();
-  for (const f of fs.readdirSync(publicDir)) staticFiles.set('/' + f, path.join(publicDir, f));
+  const staticFiles = listFiles(publicDir);
+  const staticCache = new Map();                 // đường dẫn -> {tag, body, gz}
+  // Quảng cáo: tắt mặc định. Bật bằng publisherId trong public/ads-config.js hoặc biến môi trường ADSENSE_PUB.
+  let adsPub = /^pub-\d{8,20}$/.test(env.ADSENSE_PUB || '') ? env.ADSENSE_PUB : '';
+  if (!adsPub && staticFiles.has('/ads-config.js')) { const m = /publisherId\s*:\s*['"]ca-(pub-\d{10,20})['"]/.exec(fs.readFileSync(staticFiles.get('/ads-config.js'), 'utf8')); if (m) adsPub = m[1]; }
+  const frameAncestors = String(env.FRAME_ANCESTORS || '').split(/[\s,]+/).filter((o) => /^https:\/\/[a-z0-9*.-]+(:\d+)?$/i.test(o));
+  const SEC = buildSecurityHeaders({ adsPub, frameAncestors });
 
   const ipOf = (req) => {
     if (hops) { const x = String(req.headers['x-forwarded-for'] || '').split(',').map((t) => t.trim()).filter(Boolean); if (x.length >= hops) return A.ipKey(x[x.length - hops]); }
@@ -255,14 +276,27 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
 
   function serveStatic(req, res, url) {
     let p = url.pathname === '/' ? '/index.html' : url.pathname;
-    if (p === '/ads.txt' && /^pub-\d{8,20}$/.test(env.ADSENSE_PUB || '')) { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', ...SEC }); return res.end(`google.com, ${env.ADSENSE_PUB}, DIRECT, f08c47fec0942fa0\n`); }
+    if (p === '/ads.txt' && adsPub) { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', ...SEC }); return res.end(`google.com, ${adsPub}, DIRECT, f08c47fec0942fa0\n`); }
     if (p === '/lien-he' || p === '/chinh-sach') p += '.html';
     const f = staticFiles.get(p);
     if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SEC }); return res.end('Không tìm thấy trang'); }
-    const ext = path.extname(f); let body = fs.readFileSync(f);
-    if (['.html', '.xml', '.txt', '.webmanifest'].includes(ext)) body = Buffer.from(body.toString().replaceAll('%BASE_URL%', baseUrl));
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600', ...SEC });
-    res.end(req.method === 'HEAD' ? undefined : body);
+    const ext = path.extname(f); let stat;
+    try { stat = fs.statSync(f); } catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SEC }); return res.end('Không tìm thấy trang'); }
+    const tag = `W/"${stat.size.toString(36)}-${Math.round(stat.mtimeMs).toString(36)}"`;
+    let c = staticCache.get(p);
+    if (!c || c.tag !== tag) {
+      let body = fs.readFileSync(f);
+      if (['.html', '.xml', '.txt', '.webmanifest'].includes(ext)) body = Buffer.from(body.toString().replaceAll('%BASE_URL%', baseUrl));
+      c = { tag, body, gz: GZIP.has(ext) && body.length > 1024 ? zlib.gzipSync(body, { level: 8 }) : null }; staticCache.set(p, c);
+    }
+    // thư viện/phông có tên kèm phiên bản → cache vĩnh viễn; ảnh 1 ngày; còn lại luôn hỏi lại máy chủ (ETag → 304) để không kẹt bản cũ
+    const cache = /^\/(vendor|fonts)\//.test(p) ? 'public, max-age=31536000, immutable' : /\.(png|jpg|webp|svg|ico)$/.test(p) ? 'public, max-age=86400' : 'no-cache';
+    const head = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, ETag: tag, ...(c.gz ? { Vary: 'Accept-Encoding' } : {}), ...SEC };
+    if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
+    const gz = c.gz && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+    const out = gz ? c.gz : c.body; if (gz) head['Content-Encoding'] = 'gzip'; head['Content-Length'] = out.length;
+    res.writeHead(200, head);
+    res.end(req.method === 'HEAD' ? undefined : out);
   }
 
   const server = http.createServer(async (req, res) => {
@@ -293,4 +327,4 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   async function close() { clearInterval(timer); for (const s of streams.values()) for (const r of s) r.end(); await new Promise((r) => server.close(r)); saving = false; await flush(); }
   return { server, flush, close, players, village };
 }
-module.exports = { createApp };
+module.exports = { createApp, buildSecurityHeaders };

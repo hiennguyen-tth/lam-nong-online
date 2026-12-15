@@ -1,0 +1,3 @@
+# Làng Nông Online – chưa bật quảng cáo.
+# Khi có tài khoản AdSense: điền publisherId trong ads-config.js (hoặc đặt biến môi trường ADSENSE_PUB=pub-XXXXXXXXXXXXXXXX);
+# máy chủ sẽ tự trả về dòng "google.com, pub-..., DIRECT, f08c47fec0942fa0" tại /ads.txt.
