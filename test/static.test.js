@@ -42,7 +42,7 @@ test('trang chủ: CSP chặt, không script/style nội tuyến, 3D nạp bằn
   assert.equal(r.headers.get('x-frame-options'), 'DENY');
   assert.ok(!/\sstyle="/.test(html), 'không dùng style nội tuyến'); assert.ok(!/<style/.test(html)); assert.ok(!/\son[a-z]+="/.test(html), 'không dùng handler nội tuyến');
   for (const m of html.matchAll(/<script\b([^>]*)>/g)) assert.ok(/\ssrc="\/[^"]+"/.test(m[1]) || /application\/ld\+json/.test(m[1]), 'script phải có src cùng gốc: ' + m[0]);
-  assert.match(html, /<script type="module" src="\/farm3d\.js"/); assert.match(html, /rel="modulepreload" href="\/vendor\/three-0\.160\.0\.module\.min\.js"/);
+  assert.match(html, /<script type="module" src="\/farm3d\.js(\?v=\d+)?"/); assert.match(html, /rel="modulepreload" href="\/vendor\/three-0\.160\.0\.module\.min\.js"/);
   assert.match(html, /<canvas id="scene"[^>]*aria-label=/); assert.match(html, /rel="manifest"/); assert.match(html, /name="viewport"/);
   assert.ok(!/fonts\.googleapis|googlesyndication|https?:\/\/cdn\./.test(html), 'không gọi tài nguyên bên ngoài');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'farm3d.js'), 'utf8'), /from '\.\/vendor\/three-0\.160\.0\.module\.min\.js'/);
