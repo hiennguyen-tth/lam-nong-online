@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Làng Nông Online – Game làm nông, trồng cây cùng bạn bè miễn phí</title>
+<meta name="description" content="Game nông trại nhiều người chơi trên trình duyệt: trồng cây, tưới giúp bạn bè, góp kho thóc chung của làng. Miễn phí, không cần tải.">
+<link rel="canonical" href="%BASE_URL%/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#2f7d32">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="vi_VN">
+<meta property="og:site_name" content="Làng Nông Online">
+<meta property="og:title" content="Làng Nông Online – Game làm nông chơi cùng bạn bè">
+<meta property="og:description" content="Trồng cây, tưới giúp bạn bè, bán nông sản và leo bảng xếp hạng ngay trên trình duyệt. Miễn phí.">
+<meta property="og:url" content="%BASE_URL%/">
+<meta property="og:image" content="%BASE_URL%/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Làng Nông Online – game làm nông chơi cùng bạn bè">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Làng Nông Online","url":"%BASE_URL%/","inLanguage":"vi"},{"@type":"VideoGame","name":"Làng Nông Online","description":"Game nông trại nhiều người chơi trên trình duyệt: trồng cây, tưới giúp bạn bè, bán nông sản.","url":"%BASE_URL%/","inLanguage":"vi","genre":["Simulation","Farming"],"gamePlatform":"Web browser","playMode":"MultiPlayer","applicationCategory":"Game","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"VND"}}]}</script>
+</head>
+<body>
+<header class="top" id="topbar">
+  <a class="brand" href="/">🌾 Làng Nông Online</a>
+  <div id="hud" class="hud" hidden>
+    <span id="hud-name"></span> <span>Lv <b id="hud-level">1</b></span>
+    <span class="xp"><i id="hud-xp"></i></span> <span>🪙 <b id="hud-coins">0</b></span>
+    <button id="btn-logout" class="ghost">Thoát</button>
+  </div>
+</header>
+
+<main id="landing">
+  <section class="hero">
+    <h1>Game làm nông online – cùng bạn bè xa cũng trồng cây được</h1>
+    <p>Mỗi người một nông trại. Trồng cà rốt, lúa mì, cà chua, ngô, bí ngô; <strong>ghé vườn bạn bè tưới giúp</strong>, chat chung và leo bảng xếp hạng. Chạy ngay trên điện thoại hay máy tính, miễn phí, không cần tải.</p>
+    <form id="auth" class="card" autocomplete="on">
+      <h2 id="auth-title">Vào làng</h2>
+      <label>Tên nông dân <input id="f-name" name="username" required minlength="3" maxlength="16" pattern="[a-zA-Z0-9_]{3,16}" autocomplete="username"></label>
+      <label>Mật khẩu (từ 8 ký tự) <input id="f-pass" name="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password"></label>
+      <p id="auth-err" class="err" role="alert"></p>
+      <div class="row"><button type="submit" id="btn-login">Đăng nhập</button><button type="button" id="btn-register" class="alt">Tạo tài khoản mới</button></div>
+      <p class="muted">Tên chỉ gồm chữ không dấu, số, dấu gạch dưới.</p>
+    </form>
+  </section>
+  <section class="info">
+    <h2>Cách chơi</h2>
+    <ol>
+      <li><strong>Mua hạt giống</strong> ở cửa hàng, chọn hạt rồi bấm vào ô đất trống để gieo.</li>
+      <li><strong>Tưới nước</strong> để cây lớn nhanh hơn (giảm 20% thời gian còn lại).</li>
+      <li><strong>Thu hoạch</strong> khi cây chín, bán ở kho để lấy xu và kinh nghiệm.</li>
+      <li><strong>Thăm bạn bè</strong>: tưới giúp vườn người khác để cả hai cùng có thưởng.</li>
+      <li><strong>Bản đồ làng</strong>: mọi nông trại nằm trên một bản đồ chung, thấy hàng xóm đang online và ghé thăm.</li>
+      <li><strong>Kho thóc làng</strong>: cả làng cùng góp nông sản; kho đầy thì mọi người được cây chín nhanh hơn 20%.</li>
+      <li>Lên cấp để mở khóa cây giá trị hơn và mở rộng nông trại lên 36 ô.</li>
+    </ol>
+    <h2>Các loại cây</h2>
+    <ul class="crops" id="crop-guide">
+      <li>🥕 Cà rốt – cấp 1, mua 5🪙, chín sau 30s, bán 9🪙</li><li>🌾 Lúa mì – cấp 1, mua 8🪙, chín sau 1 phút, bán 15🪙</li>
+      <li>🍅 Cà chua – cấp 3, mua 20🪙, chín sau 3 phút, bán 48🪙</li><li>🌽 Ngô – cấp 5, mua 40🪙, chín sau 6 phút, bán 105🪙</li>
+      <li>🎃 Bí ngô – cấp 8, mua 90🪙, chín sau 15 phút, bán 260🪙</li></ul>
+    <h2>Câu hỏi thường gặp</h2>
+    <h3>Game có miễn phí không?</h3><p>Có. Làng Nông Online hoàn toàn miễn phí và chạy trên trình duyệt.</p>
+    <h3>Cây có lớn khi tôi offline không?</h3><p>Có. Thời gian lớn tính theo đồng hồ máy chủ nên cây vẫn chín khi bạn rời đi.</p>
+    <h3>Có gian lận được không?</h3><p>Không. Máy chủ tính toàn bộ xu, kinh nghiệm và thời gian; trình duyệt chỉ gửi yêu cầu hành động.</p>
+  </section>
+</main>
+
+<main id="game" hidden>
+  <div class="grid-wrap">
+    <nav class="tabs"><button id="tab-farm" class="sel" type="button">🌱 Nông trại</button><button id="tab-map" type="button">🗺️ Bản đồ làng</button></nav>
+    <section id="mapview" hidden>
+      <h2>Bản đồ Làng <small id="map-info" class="muted"></small></h2>
+      <div id="map" class="map" role="grid" aria-label="Bản đồ làng"></div>
+      <div class="row pad"><button id="m-up" type="button">⬆</button><button id="m-left" type="button">⬅</button><button id="m-right" type="button">➡</button><button id="m-down" type="button">⬇</button><button id="m-me" type="button" class="alt">📍 Về nhà tôi</button></div>
+      <p class="muted">🏡 là nông trại của một người chơi, 🟢 là đang online, ⭐ là nhà bạn. Bấm vào nhà để ghé thăm và tưới giúp. Nhà mới luôn mọc ở rìa làng, nên bạn bè vào sau sẽ ở gần nhau.</p>
+    </section>
+    <div id="farmview">
+    <h2 id="farm-title">Nông trại của bạn</h2>
+    <div id="visit-bar" class="visit" hidden><span id="visit-label"></span> <button id="btn-home">⬅ Về vườn mình</button></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="farm" class="farm"></div>
+    <p class="muted" id="hint">Chọn hạt giống ở dưới rồi bấm ô trống để gieo. Bấm cây đang lớn để tưới, cây chín để thu hoạch.</p>
+    <div id="seedbar" class="bar"></div>
+    <button id="btn-expand" class="alt"></button>
+    </div>
+  </div>
+  <aside class="side">
+    <section class="card silo"><h3>🌾 Kho thóc làng <small id="silo-round"></small></h3>
+      <div class="xp big"><i id="silo-bar"></i></div><p id="silo-text" class="muted"></p><p id="silo-buff" class="buff" hidden></p>
+      <div id="silo-give"></div><ol id="silo-top" class="list"></ol>
+      <p class="muted">Cả làng cùng góp nông sản. Khi kho đầy, <b>mọi người</b> được cây chín nhanh hơn 20% trong 20 phút.</p></section>
+    <section class="card"><h3>🛒 Cửa hàng hạt giống</h3><div id="shop"></div></section>
+    <section class="card"><h3>🏠 Kho nông sản</h3><div id="barn"></div></section>
+    <section class="card"><h3>👥 Đang online (<span id="online-n">0</span>)</h3><ul id="online" class="list"></ul></section>
+    <section class="card"><h3>🏆 Bảng xếp hạng</h3><ol id="board" class="list"></ol></section>
+    <section class="card chat"><h3>💬 Chat làng</h3><div id="chatlog" class="chatlog"></div>
+      <form id="chatform"><input id="chatin" maxlength="140" placeholder="Nói gì đó…" autocomplete="off"><button>Gửi</button></form></section>
+  </aside>
+</main>
+<footer><small>© Làng Nông Online · <a href="/lien-he.html">Liên hệ</a> · <a href="/chinh-sach.html">Chính sách quyền riêng tư</a></small></footer>
+<script src="/game.js"></script>
+</body>
+</html>

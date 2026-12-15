@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: lam-nong-online
+    runtime: node            # không cần Docker: dự án không có dependency
+    plan: free
+    buildCommand: "echo 'no build step'"
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: BASE_URL
+        sync: false          # vd https://lam-nong-online.onrender.com (hoặc tên miền riêng)
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
