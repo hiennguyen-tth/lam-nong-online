@@ -124,7 +124,7 @@ test('SEO: landing có meta/JSON-LD, sitemap & robots dùng BASE_URL tuyệt đ�
   const app = await createApp({ store: fileStore(tmp()), env: { BASE_URL: 'https://lamnong.example' } });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${app.server.address().port}`;
   const html = await (await fetch(base + '/')).text();
-  for (const re of [/<title>[^<]{20,}/, /meta name="description"/, /rel="canonical" href="https:\/\/lamnong\.example\/"/, /og:title/, /application\/ld\+json/, /<h1>/, /lang="vi"/]) assert.match(html, re);
+  for (const re of [/<title>[^<]{20,}/, /meta name="description"/, /rel="canonical" href="https:\/\/lamnong\.example\/"/, /og:title/, /application\/ld\+json/, /<h1>/, /lang="en"/]) assert.match(html, re);
   assert.ok(!html.includes('%BASE_URL%'));
   assert.match(await (await fetch(base + '/sitemap.xml')).text(), /https:\/\/lamnong\.example\//);
   assert.match(await (await fetch(base + '/robots.txt')).text(), /Sitemap: https:\/\/lamnong\.example\/sitemap\.xml/);

@@ -413,7 +413,7 @@ function start(canvas, labelBox) {
   const api = { onTile: null, onProp: null };
   const view = { az: 0, el: 0.66, zoom: 1, tx: 0, tz: 0, W: 1, H: 1, inset: { t: 0, r: 0, b: 0, l: 0 }, cur: { t: 0, r: 0, b: 0, l: 0 }, dist: 40, curDist: 0 };
   const stageOf = (c, t) => { if (t >= c.readyAt) return 3; const k = (t - c.plantedAt) / Math.max(1, c.readyAt - c.plantedAt); return k < 0.3 ? 0 : k < 0.65 ? 1 : 2; };
-  const fmt = (ms) => { const s = Math.ceil(ms / 1000); return s >= 60 ? Math.floor(s / 60) + 'p' + String(s % 60).padStart(2, '0') : s + 's'; };
+  let fmt = (ms) => { const s = Math.ceil(ms / 1000); return s >= 60 ? Math.floor(s / 60) + 'm' + String(s % 60).padStart(2, '0') : s + 's'; }; // game.js thay bằng bản theo ngôn ngữ
 
   // nhãn HTML nổi trên cảnh 3D
   const timerEls = []; const propEls = {};
@@ -649,6 +649,7 @@ function start(canvas, labelBox) {
       const [x, z] = i >= 0 && i < L.n ? tilePos(i) : [0, 0]; place(d, x, TILE_TOP + 0.9, z);
       d.addEventListener('animationend', () => d.remove()); setTimeout(() => d.remove(), 1600);
     },
+    setFormat(fn) { if (typeof fn === 'function') { fmt = fn; for (const el of timerEls) el.textContent = ''; labelsDirty = true; } },
     resetView() { view.az = 0; view.el = 0.66; view.zoom = 1; view.tx = view.tz = 0; labelsDirty = true; },
     renderOnce(t) { if (t != null) clock = t; resize(); lastTick = 0; update(0.016); renderer.render(scene, cam); },
     demo() { api.setFarm({ plots: demo, off: 0, view: 'title', canExpand: false }); },

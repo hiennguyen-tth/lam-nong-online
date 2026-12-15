@@ -18,6 +18,12 @@ Game không có thư viện ngoài và **không cần Docker**: Render chạy th
 - Máy không có WebGL sẽ tự dùng lưới 2D. Gỡ lỗi/chụp ảnh: mở `/?noloop=1` rồi gọi `window.__renderOnce(t)` để vẽ từng khung hình.
 - Nâng cấp Three.js: `npm pack three@<phiên bản>` ở thư mục tạm, chép `build/three.module.min.js` vào `public/vendor/` với tên có số phiên bản, sửa đường dẫn trong `farm3d.js`, `index.html` (modulepreload) và `test/static.test.js`.
 
+## Đa ngôn ngữ (12 ngôn ngữ)
+- Tên quốc tế: **Farm Village Online**; giao diện tiếng Việt vẫn hiện "Làng Nông Online". Ngôn ngữ: en (mặc định), vi, es, pt-BR, id, fr, de, ru, ja, ko, zh-CN, th.
+- Từ điển: `public/i18n/<mã>.json` (`en.json` là danh sách khóa gốc; test bắt buộc mọi file có đủ khóa và đúng tham số `{...}`). Thêm ngôn ngữ: tạo file mới, thêm vào `LANGS` trong `public/i18n.js`, thêm `hreflang` trong `index.html` và `sitemap.xml`.
+- Chọn ngôn ngữ: `?lang=` → lựa chọn đã lưu → ngôn ngữ trình duyệt → tiếng Anh. Nút 🌐 ở màn hình đầu và trên HUD.
+- Máy chủ dựng sẵn trang chủ theo `?lang=` (title, mô tả, nội dung, FAQ JSON-LD) để Google lập chỉ mục từng ngôn ngữ; trang gốc `/` là tiếng Anh.
+
 ## Bật quảng cáo (mặc định TẮT)
 1. Đăng ký Google AdSense, thêm site và chờ duyệt. Tạo 2 đơn vị quảng cáo hiển thị (display) và lấy mã `data-ad-slot` của từng cái.
 2. Sửa `public/ads-config.js`: điền `publisherId: 'ca-pub-…'`, `slots.belowGame` (băng dưới khung game) và `slots.inContent` (trong phần hướng dẫn). Ô nào để trống thì ô đó không hiện.

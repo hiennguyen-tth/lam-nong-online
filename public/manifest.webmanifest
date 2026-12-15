@@ -1,8 +1,8 @@
 {
-  "name": "Làng Nông Online – Game nông trại 3D",
-  "short_name": "Làng Nông",
-  "description": "Game nông trại 3D nhiều người chơi: trồng cây, tưới giúp bạn bè, góp kho thóc chung của làng.",
-  "lang": "vi",
+  "name": "Farm Village Online – 3D Farming Game",
+  "short_name": "Farm Village",
+  "description": "Multiplayer 3D farming game: grow crops, help friends water their farms and fill the shared village silo.",
+  "lang": "en",
   "dir": "ltr",
   "id": "/",
   "start_url": "/?source=pwa",
@@ -11,11 +11,34 @@
   "orientation": "any",
   "background_color": "#8fd4fb",
   "theme_color": "#3fa9f0",
-  "categories": ["games", "entertainment"],
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }

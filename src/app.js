@@ -21,6 +21,32 @@ function buildSecurityHeaders({ adsPub = '', frameAncestors = [] } = {}) {
     : `default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors ${fa}; base-uri 'none'; form-action 'self'`;
   return { ...BASE_SEC, ...(frameAncestors.length ? {} : { 'X-Frame-Options': 'DENY' }), 'Content-Security-Policy': csp };
 }
+// ---- Đa ngôn ngữ: trang chủ được dựng sẵn bằng ngôn ngữ của ?lang= (mặc định tiếng Anh) để máy tìm kiếm đọc được ----
+const escHtml = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function matchLang(x, codes) {
+  if (!x) return null; x = String(x).trim().toLowerCase().replace('_', '-');
+  const exact = codes.find((c) => c.toLowerCase() === x); if (exact) return exact;
+  const base = x.split('-')[0]; if (base === 'zh' && codes.includes('zh-CN')) return 'zh-CN';
+  return codes.find((c) => c.split('-')[0] === base) || null;
+}
+function localize(html, lang, dicts, baseUrl) {
+  const d = dicts[lang] || {}, en = dicts.en || {};
+  const tr = (k, p) => { let v = d[k]; if (v == null) v = en[k]; if (v == null) return null; return p ? v.replace(/\{(\w+)\}/g, (m, n) => (p[n] != null ? p[n] : m)) : v; };
+  const params = (attrs) => { const p = {}; for (const m of attrs.matchAll(/data-i18n-([a-z]+)="([^"]*)"/g)) if (m[1] !== 'html' && m[1] !== 'attr') p[m[1]] = m[2]; return p; };
+  const faq = []; for (let i = 1; tr('faq_q' + i) != null; i++) faq.push({ '@type': 'Question', name: tr('faq_q' + i), acceptedAnswer: { '@type': 'Answer', text: tr('faq_a' + i) } });
+  const faqLd = JSON.stringify({ '@type': 'FAQPage', '@id': `${baseUrl}/#faq`, inLanguage: lang, mainEntity: faq }).replace(/</g, '\\u003c');
+  const canonical = lang === 'en' ? `${baseUrl}/` : `${baseUrl}/?lang=${lang}`;
+  return html
+    .replace('<html lang="en">', `<html lang="${lang}">`)
+    .replaceAll('%CANONICAL%', canonical).replace('%FAQ_LD%', faqLd)
+    .replace(/%T:(\w+)%/g, (m, k) => escHtml(tr(k) ?? ''))
+    .replace(/<([a-z][a-z0-9]*)(\s[^>]*?data-i18n="(\w+)"[^>]*)>([^<]*)<\/\1>/g, (m, tag, attrs, k) => { const v = tr(k, params(attrs)); return v == null ? m : `<${tag}${attrs}>${escHtml(v)}</${tag}>`; })
+    .replace(/<([a-z][a-z0-9]*)(\s[^>]*?data-i18n-html="(\w+)"[^>]*)>([\s\S]*?)<\/\1>/g, (m, tag, attrs, k) => { const v = tr(k); return v == null ? m : `<${tag}${attrs}>${v}</${tag}>`; })
+    .replace(/<[a-z][^>]*?\sdata-i18n-attr="([^"]+)"[^>]*>/g, (tag, spec) => {
+      for (const pair of spec.split(';')) { const [a, k] = pair.split(':').map((x) => x && x.trim()); const v = a && k && tr(k); if (v != null) tag = tag.replace(new RegExp(`(\\s${a}=")[^"]*"`), (_, pre) => `${pre}${escHtml(v)}"`); }
+      return tag;
+    });
+}
 function listFiles(dir, prefix = '', out = new Map(), depth = 0) { // public/ và thư mục con (vendor, fonts, icons)
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.name.startsWith('.')) continue;
@@ -66,7 +92,10 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   const regLimit = new A.WindowLimiter(C.REGISTER_PER_IP_DAY, 24 * 3600_000);
   const streamLimit = new Map();                 // ip -> count
   const staticFiles = listFiles(publicDir);
-  const staticCache = new Map();                 // đường dẫn -> {tag, body, gz}
+  const staticCache = new Map();                 // đường dẫn(|ngôn ngữ) -> {tag, body, gz}
+  const dicts = {};                              // từ điển giao diện public/i18n/*.json
+  for (const [p, f] of staticFiles) { const m = /^\/i18n\/([A-Za-z-]+)\.json$/.exec(p); if (m) { try { dicts[m[1]] = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { console.error('i18n', m[1], e.message); } } }
+  const langCodes = Object.keys(dicts);
   // Quảng cáo: tắt mặc định. Bật bằng publisherId trong public/ads-config.js hoặc biến môi trường ADSENSE_PUB.
   let adsPub = /^pub-\d{8,20}$/.test(env.ADSENSE_PUB || '') ? env.ADSENSE_PUB : '';
   if (!adsPub && staticFiles.has('/ads-config.js')) { const m = /publisherId\s*:\s*['"]ca-(pub-\d{10,20})['"]/.exec(fs.readFileSync(staticFiles.get('/ads-config.js'), 'utf8')); if (m) adsPub = m[1]; }
@@ -219,7 +248,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
         const o = n && players[n];
         if (!o) return { error: 'no_such_player' };
         r = E.helpWater(me, o, b, t);
-        if (r.ok) { dirty.add(o.name); pushState(o); push(o.name, 'event', { msg: `${me.name} vừa tưới giúp bạn 💧` }); }
+        if (r.ok) { dirty.add(o.name); pushState(o); push(o.name, 'event', { msg: `${me.name} vừa tưới giúp bạn 💧`, code: 'helped_you', name: me.name }); }
         break;
       }
       case 'donate': {
@@ -229,7 +258,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
           while (village.points >= village.goal) {
             village.points -= village.goal; village.round++; village.goal = Math.round(village.goal * C.SILO_GOAL_GROWTH);
             village.buffUntil = Math.max(now(), village.buffUntil) + C.SILO_BUFF_MS; village.contrib = Object.create(null);
-            broadcast('event', { msg: '🎉 Kho thóc làng đã đầy! Cả làng được buff cây chín nhanh hơn 20% trong 20 phút!' });
+            broadcast('event', { msg: '🎉 Kho thóc làng đã đầy! Cả làng được buff cây chín nhanh hơn 20% trong 20 phút!', code: 'silo_full' });
           }
           broadcast('village', villageView());
         }
@@ -282,12 +311,16 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SEC }); return res.end('Không tìm thấy trang'); }
     const ext = path.extname(f); let stat;
     try { stat = fs.statSync(f); } catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SEC }); return res.end('Không tìm thấy trang'); }
-    const tag = `W/"${stat.size.toString(36)}-${Math.round(stat.mtimeMs).toString(36)}"`;
-    let c = staticCache.get(p);
+    const tag0 = `W/"${stat.size.toString(36)}-${Math.round(stat.mtimeMs).toString(36)}`;
+    const tag = (p === '/index.html' ? `${tag0}-${matchLang(url.searchParams.get('lang'), langCodes) || 'en'}` : tag0) + '"';
+    const lang = p === '/index.html' ? (matchLang(url.searchParams.get('lang'), langCodes) || 'en') : '';
+    const ckey = lang ? p + '|' + lang : p;
+    let c = staticCache.get(ckey);
     if (!c || c.tag !== tag) {
       let body = fs.readFileSync(f);
       if (['.html', '.xml', '.txt', '.webmanifest'].includes(ext)) body = Buffer.from(body.toString().replaceAll('%BASE_URL%', baseUrl));
-      c = { tag, body, gz: GZIP.has(ext) && body.length > 1024 ? zlib.gzipSync(body, { level: 8 }) : null }; staticCache.set(p, c);
+      if (lang) body = Buffer.from(localize(body.toString(), lang, dicts, baseUrl));
+      c = { tag, body, gz: GZIP.has(ext) && body.length > 1024 ? zlib.gzipSync(body, { level: 8 }) : null }; staticCache.set(ckey, c);
     }
     // thư viện/phông có tên kèm phiên bản → cache vĩnh viễn; ảnh 1 ngày; còn lại luôn hỏi lại máy chủ (ETag → 304) để không kẹt bản cũ
     const cache = /^\/(vendor|fonts)\//.test(p) ? 'public, max-age=31536000, immutable' : /\.(png|jpg|webp|svg|ico)$/.test(p) ? 'public, max-age=86400' : 'no-cache';

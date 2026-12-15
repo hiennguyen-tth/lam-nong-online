@@ -1,205 +1,221 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Làng Nông Online – Game nông trại 3D chơi cùng bạn bè, miễn phí</title>
-<meta name="description" content="Làng Nông Online là game nông trại 3D nhiều người chơi trên trình duyệt: trồng cà rốt, lúa, ngô, bí ngô, tưới giúp vườn bạn bè, góp kho thóc chung của làng. Miễn phí, không cần tải, chơi được trên điện thoại.">
-<link rel="canonical" href="%BASE_URL%/">
+<title>%T:meta_title%</title>
+<meta name="description" content="%T:meta_desc%">
+<link rel="canonical" href="%CANONICAL%">
+<link rel="alternate" hreflang="x-default" href="%BASE_URL%/">
+<link rel="alternate" hreflang="en" href="%BASE_URL%/">
+<link rel="alternate" hreflang="vi" href="%BASE_URL%/?lang=vi">
+<link rel="alternate" hreflang="es" href="%BASE_URL%/?lang=es">
+<link rel="alternate" hreflang="pt-BR" href="%BASE_URL%/?lang=pt-BR">
+<link rel="alternate" hreflang="id" href="%BASE_URL%/?lang=id">
+<link rel="alternate" hreflang="fr" href="%BASE_URL%/?lang=fr">
+<link rel="alternate" hreflang="de" href="%BASE_URL%/?lang=de">
+<link rel="alternate" hreflang="ru" href="%BASE_URL%/?lang=ru">
+<link rel="alternate" hreflang="ja" href="%BASE_URL%/?lang=ja">
+<link rel="alternate" hreflang="ko" href="%BASE_URL%/?lang=ko">
+<link rel="alternate" hreflang="zh-CN" href="%BASE_URL%/?lang=zh-CN">
+<link rel="alternate" hreflang="th" href="%BASE_URL%/?lang=th">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#3fa9f0">
-<meta name="application-name" content="Làng Nông Online">
-<meta name="apple-mobile-web-app-title" content="Làng Nông">
+<meta name="application-name" content="Farm Village Online">
+<meta name="apple-mobile-web-app-title" content="Farm Village">
 <meta name="mobile-web-app-capable" content="yes">
 <meta property="og:type" content="website">
-<meta property="og:locale" content="vi_VN">
-<meta property="og:site_name" content="Làng Nông Online">
-<meta property="og:title" content="Làng Nông Online – Game nông trại 3D chơi cùng bạn bè">
-<meta property="og:description" content="Trồng cây trên nông trại 3D, tưới giúp bạn bè, bán nông sản và leo bảng xếp hạng ngay trên trình duyệt. Miễn phí, không cần tải.">
-<meta property="og:url" content="%BASE_URL%/">
+<meta property="og:locale" content="%T:og_locale%">
+<meta property="og:site_name" content="Farm Village Online">
+<meta property="og:title" content="%T:og_title%">
+<meta property="og:description" content="%T:og_desc%">
+<meta property="og:url" content="%CANONICAL%">
 <meta property="og:image" content="%BASE_URL%/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Nông trại 3D trong game Làng Nông Online với ruộng rau, nhà kho và kho thóc của làng">
+<meta property="og:image:alt" content="%T:og_alt%">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Làng Nông Online – Game nông trại 3D chơi cùng bạn bè">
-<meta name="twitter:description" content="Trồng cây, tưới giúp bạn bè, góp kho thóc làng. Miễn phí, chơi ngay trên trình duyệt.">
+<meta name="twitter:title" content="%T:og_title%">
+<meta name="twitter:description" content="%T:og_desc%">
 <meta name="twitter:image" content="%BASE_URL%/og.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" href="/fonts/baloo-2-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=2">
+<link rel="stylesheet" href="/style.css?v=3">
 <link rel="modulepreload" href="/vendor/three-0.160.0.module.min.js">
-<link rel="modulepreload" href="/farm3d.js?v=2">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"%BASE_URL%/#website","name":"Làng Nông Online","url":"%BASE_URL%/","inLanguage":"vi"},{"@type":["VideoGame","WebApplication"],"@id":"%BASE_URL%/#game","name":"Làng Nông Online","alternateName":"Làng Nông","description":"Game nông trại 3D nhiều người chơi trên trình duyệt: trồng cây, tưới giúp bạn bè, bán nông sản, góp kho thóc chung của làng.","url":"%BASE_URL%/","image":"%BASE_URL%/og.png","inLanguage":"vi","genre":["Mô phỏng","Nông trại","Simulation","Farming"],"gamePlatform":["Web browser","Mobile web"],"playMode":"MultiPlayer","numberOfPlayers":{"@type":"QuantitativeValue","minValue":1},"applicationCategory":"GameApplication","applicationSubCategory":"Farming simulation","operatingSystem":"Any","browserRequirements":"Cần trình duyệt hỗ trợ JavaScript; WebGL để hiển thị 3D","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"VND","availability":"https://schema.org/InStock"}},{"@type":"FAQPage","@id":"%BASE_URL%/#faq","inLanguage":"vi","mainEntity":[{"@type":"Question","name":"Làng Nông Online có miễn phí không?","acceptedAnswer":{"@type":"Answer","text":"Có. Game hoàn toàn miễn phí, chạy ngay trên trình duyệt, không cần tải hay cài đặt."}},{"@type":"Question","name":"Chơi trên điện thoại được không?","acceptedAnswer":{"@type":"Answer","text":"Được. Game chạy trên trình duyệt của điện thoại và máy tính. Chạm vào ô đất để gieo, tưới, thu hoạch; kéo để xoay và chụm hai ngón để phóng to, thu nhỏ nông trại 3D."}},{"@type":"Question","name":"Cây có lớn khi tôi thoát game không?","acceptedAnswer":{"@type":"Answer","text":"Có. Thời gian lớn tính theo đồng hồ máy chủ nên cây vẫn chín khi bạn rời đi."}},{"@type":"Question","name":"Chơi cùng bạn bè như thế nào?","acceptedAnswer":{"@type":"Answer","text":"Mỗi người tạo một tài khoản. Mở Bản đồ làng hoặc danh sách Bạn bè để ghé thăm nông trại của nhau và tưới giúp. Cả làng cùng góp nông sản vào kho thóc chung để nhận mùa bội thu."}},{"@type":"Question","name":"Có gian lận được không?","acceptedAnswer":{"@type":"Answer","text":"Không. Máy chủ tính toàn bộ xu, kinh nghiệm và thời gian; trình duyệt chỉ gửi yêu cầu hành động."}},{"@type":"Question","name":"Máy không hiển thị được 3D thì sao?","acceptedAnswer":{"@type":"Answer","text":"Nếu trình duyệt không hỗ trợ WebGL, game tự chuyển sang giao diện 2D đơn giản với đầy đủ tính năng."}}]}]}</script>
+<link rel="modulepreload" href="/farm3d.js?v=3">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"%BASE_URL%/#website","name":"Farm Village Online","alternateName":"Làng Nông Online","url":"%BASE_URL%/","inLanguage":["en","vi","es","pt-BR","id","fr","de","ru","ja","ko","zh-CN","th"]},{"@type":["VideoGame","WebApplication"],"@id":"%BASE_URL%/#game","name":"Farm Village Online","alternateName":["Làng Nông Online","Farm Village"],"description":"Free multiplayer 3D farming game in the browser: grow crops, help friends water their farms, sell your harvest and fill the shared village silo together.","url":"%BASE_URL%/","image":"%BASE_URL%/og.png","inLanguage":["en","vi","es","pt-BR","id","fr","de","ru","ja","ko","zh-CN","th"],"genre":["Simulation","Farming","Casual"],"gamePlatform":["Web browser","Mobile web"],"playMode":"MultiPlayer","numberOfPlayers":{"@type":"QuantitativeValue","minValue":1},"applicationCategory":"GameApplication","applicationSubCategory":"Farming simulation","operatingSystem":"Any","browserRequirements":"Requires JavaScript; WebGL for 3D graphics","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"}},%FAQ_LD%]}</script>
 </head>
 <body class="is-title">
-<a class="skip" href="#huong-dan">Xuống phần hướng dẫn</a>
+<a class="skip" href="#guide" data-i18n="skip">Skip to the game guide</a>
 
 <div id="stage" class="stage">
-  <canvas id="scene" role="img" aria-label="Khung cảnh nông trại 3D của Làng Nông Online"></canvas>
+  <canvas id="scene" role="img" aria-label="3D view of your farm in Farm Village Online" data-i18n-attr="aria-label:scene_aria"></canvas>
   <div id="labels" class="labels"></div>
   <div id="farm2d" class="farm2d" hidden></div>
-  <p id="loader" class="loader" role="status">Đang dựng nông trại 3D…</p>
+  <p id="loader" class="loader" role="status" data-i18n="loading">Building your 3D farm…</p>
 
-  <section id="landing" class="title-ui" aria-label="Vào game">
+  <section id="landing" class="title-ui" aria-label="Start playing" data-i18n-attr="aria-label:start_aria">
+    <label class="langpick top"><span aria-hidden="true">🌐</span><select class="lang-sel" aria-label="Language" data-i18n-attr="aria-label:lang_label"><option value="en">English</option></select></label>
     <div class="logo">
-      <h1><span class="logo-a">Làng Nông</span> <span class="logo-b">Online</span> <span class="logo-c">Game nông trại 3D chơi cùng bạn bè</span></h1>
+      <h1><span class="logo-a" data-i18n="logo_a">Farm Village</span> <span class="logo-b" data-i18n="logo_b">Online</span> <span class="logo-c" data-i18n="tagline">A 3D farming game to play with friends</span></h1>
     </div>
     <form id="auth" class="card auth" autocomplete="on">
-      <h2 id="auth-title">Vào làng</h2>
-      <label for="f-name">Tên nông dân</label>
-      <input id="f-name" name="username" required minlength="3" maxlength="16" pattern="[a-zA-Z0-9_]{3,16}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="vd: nongdan_vui">
-      <label for="f-pass">Mật khẩu (từ 8 ký tự)</label>
+      <h2 id="auth-title" data-i18n="auth_title">Join the village</h2>
+      <label for="f-name" data-i18n="f_name">Farmer name</label>
+      <input id="f-name" name="username" required minlength="3" maxlength="16" pattern="[a-zA-Z0-9_]{3,16}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. happy_farmer" data-i18n-attr="placeholder:f_name_ph">
+      <label for="f-pass" data-i18n="f_pass">Password (8+ characters)</label>
       <input id="f-pass" name="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password" placeholder="••••••••">
       <p id="auth-err" class="err" role="alert"></p>
       <div class="auth-btns">
-        <button type="submit" id="btn-login" class="btn big">▶ Đăng nhập</button>
-        <button type="button" id="btn-register" class="btn big gold">🌱 Tạo tài khoản mới</button>
+        <button type="submit" id="btn-login" class="btn big" data-i18n="btn_login">▶ Log in</button>
+        <button type="button" id="btn-register" class="btn big gold" data-i18n="btn_register">🌱 New account</button>
       </div>
-      <p class="muted">Tên chỉ gồm chữ không dấu, số, dấu gạch dưới. Miễn phí, không cần email.</p>
-      <a class="more" href="#huong-dan">Cách chơi &amp; câu hỏi thường gặp ↓</a>
+      <p class="muted" data-i18n="auth_note">Names use letters a–z, numbers and _. Free, no email needed.</p>
+      <a class="more" href="#guide" data-i18n="auth_more">How to play &amp; FAQ ↓</a>
     </form>
   </section>
 
   <div id="game" class="game-ui" hidden>
     <header id="hud" class="hud">
-      <div class="chip player" title="Nông dân">
+      <div class="chip player" title="Farmer" data-i18n-attr="title:hud_farmer">
         <span class="avatar" aria-hidden="true">🧑‍🌾</span>
-        <span class="who"><b id="hud-name"></b><span class="lv">Cấp <b id="hud-level">1</b></span>
-          <span class="xp" role="progressbar" aria-label="Kinh nghiệm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="hud-xpbar"><i id="hud-xp"></i></span></span>
+        <span class="who"><b id="hud-name"></b><span class="lv" id="hud-lv">Lv 1</span>
+          <span class="xp" role="progressbar" aria-label="Experience" data-i18n-attr="aria-label:hud_xp" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="hud-xpbar"><i id="hud-xp"></i></span></span>
       </div>
       <div class="hud-r">
-        <div class="chip coins" title="Xu"><span aria-hidden="true">🪙</span> <b id="hud-coins">0</b><span class="sr-only"> xu</span></div>
-        <button id="btn-sound" class="ibtn" type="button" aria-label="Bật/tắt âm thanh" aria-pressed="true">🔊</button>
-        <a id="btn-help" class="ibtn" href="#huong-dan" aria-label="Hướng dẫn chơi">❓</a>
-        <button id="btn-logout" class="ibtn" type="button" aria-label="Thoát tài khoản">🚪</button>
+        <div class="chip coins" title="Coins" data-i18n-attr="title:hud_coins"><span aria-hidden="true">🪙</span> <b id="hud-coins">0</b></div>
+        <label class="ibtn langpick mini"><span aria-hidden="true">🌐</span><select class="lang-sel" aria-label="Language" data-i18n-attr="aria-label:lang_label"><option value="en">English</option></select></label>
+        <button id="btn-sound" class="ibtn" type="button" aria-label="Sound on/off" data-i18n-attr="aria-label:sound" aria-pressed="true">🔊</button>
+        <a id="btn-help" class="ibtn" href="#guide" aria-label="How to play" data-i18n-attr="aria-label:help">❓</a>
+        <button id="btn-logout" class="ibtn" type="button" aria-label="Log out" data-i18n-attr="aria-label:logout">🚪</button>
       </div>
     </header>
     <div class="notices">
-      <div id="visit-bar" class="visit" hidden><span id="visit-label"></span> <button id="btn-home" class="btn sm" type="button">⬅ Về vườn mình</button></div>
+      <div id="visit-bar" class="visit" hidden><span id="visit-label"></span> <button id="btn-home" class="btn sm" type="button" data-i18n="btn_home">⬅ Back to my farm</button></div>
       <p id="silo-buff" class="buff" hidden></p>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </div>
 
     <div id="bottom" class="bottom">
-      <p class="hint" id="hint">Chạm ô đất: gieo 🌱 · tưới 💧 · thu hoạch ✨</p>
-      <div id="seedbar" class="seedbar" role="toolbar" aria-label="Hạt giống"></div>
-      <nav id="nav" class="nav" aria-label="Bảng điều khiển">
-        <button type="button" data-panel="shop"><span aria-hidden="true">🛒</span><small>Cửa hàng</small></button>
-        <button type="button" data-panel="barn"><span aria-hidden="true">🏠</span><small>Kho</small><i id="badge-barn" class="badge" hidden></i></button>
-        <button type="button" data-panel="village"><span aria-hidden="true">🌾</span><small>Kho làng</small></button>
-        <button type="button" data-panel="map"><span aria-hidden="true">🗺️</span><small>Bản đồ</small></button>
-        <button type="button" data-panel="friends"><span aria-hidden="true">👥</span><small>Bạn bè</small><i id="badge-online" class="badge" hidden></i></button>
-        <button type="button" data-panel="chat"><span aria-hidden="true">💬</span><small>Chat</small><i id="badge-chat" class="badge" hidden></i></button>
+      <p class="hint" id="hint" data-i18n="hint">Tap a plot: plant 🌱 · water 💧 · harvest ✨</p>
+      <div id="seedbar" class="seedbar" role="toolbar" aria-label="Seeds" data-i18n-attr="aria-label:seeds_aria"></div>
+      <nav id="nav" class="nav" aria-label="Game menu" data-i18n-attr="aria-label:nav_aria">
+        <button type="button" data-panel="shop"><span aria-hidden="true">🛒</span><small data-i18n="nav_shop">Shop</small></button>
+        <button type="button" data-panel="barn"><span aria-hidden="true">🏠</span><small data-i18n="nav_barn">Barn</small><i id="badge-barn" class="badge" hidden></i></button>
+        <button type="button" data-panel="village"><span aria-hidden="true">🌾</span><small data-i18n="nav_village">Silo</small></button>
+        <button type="button" data-panel="map"><span aria-hidden="true">🗺️</span><small data-i18n="nav_map">Map</small></button>
+        <button type="button" data-panel="friends"><span aria-hidden="true">👥</span><small data-i18n="nav_friends">Friends</small><i id="badge-online" class="badge" hidden></i></button>
+        <button type="button" data-panel="chat"><span aria-hidden="true">💬</span><small data-i18n="nav_chat">Chat</small><i id="badge-chat" class="badge" hidden></i></button>
       </nav>
     </div>
 
     <aside id="sheet" class="sheet" hidden aria-labelledby="sheet-title">
-      <div class="sheet-head"><h2 id="sheet-title">Cửa hàng</h2><button id="sheet-close" class="ibtn" type="button" aria-label="Đóng bảng">✕</button></div>
+      <div class="sheet-head"><h2 id="sheet-title">Shop</h2><button id="sheet-close" class="ibtn" type="button" aria-label="Close" data-i18n-attr="aria-label:close">✕</button></div>
       <div class="sheet-body">
         <section data-panel="shop" hidden>
           <div id="shop"></div>
           <button id="btn-expand" class="btn wood wide" type="button"></button>
-          <p class="muted">Lên cấp để mở khóa cây giá trị hơn. Nông trại mở rộng tối đa 36 ô.</p>
+          <p class="muted" data-i18n="shop_note">Level up to unlock more valuable crops. Your farm can grow to 36 plots.</p>
         </section>
         <section data-panel="barn" hidden>
           <div id="barn"></div>
-          <p class="muted">Bán nông sản lấy xu, hoặc sang <b>Kho làng</b> để góp cho cả làng.</p>
+          <p class="muted" data-i18n-html="barn_note_html">Sell produce for coins, or open the <b>Silo</b> to donate to the whole village.</p>
         </section>
         <section data-panel="village" hidden class="silo">
-          <p class="silo-round">Vụ <b id="silo-round">1</b></p>
-          <div class="xp big" role="progressbar" aria-label="Tiến độ kho thóc làng" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="silo-pb"><i id="silo-bar"></i></div>
+          <p class="silo-round" id="silo-round">Round 1</p>
+          <div class="xp big" role="progressbar" aria-label="Village silo progress" data-i18n-attr="aria-label:silo_aria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="silo-pb"><i id="silo-bar"></i></div>
           <p id="silo-text" class="muted"></p>
           <div id="silo-give" class="give"></div>
-          <h3>Người góp nhiều nhất vụ này</h3>
+          <h3 data-i18n="silo_top">Top contributors this round</h3>
           <ol id="silo-top" class="list"></ol>
-          <p class="muted">Cả làng cùng góp nông sản. Khi kho đầy, <b>mọi người</b> được cây chín nhanh hơn 20% trong 20 phút.</p>
+          <p class="muted" data-i18n-html="silo_note_html">The whole village fills the silo together. When it is full, <b>everyone</b> gets crops that grow 20% faster for 20 minutes.</p>
         </section>
         <section data-panel="map" hidden>
           <p id="map-info" class="muted"></p>
-          <div id="map" class="map" role="grid" aria-label="Bản đồ làng"></div>
-          <div class="pad"><button id="m-up" class="ibtn" type="button" aria-label="Lên">⬆</button><button id="m-left" class="ibtn" type="button" aria-label="Sang trái">⬅</button><button id="m-right" class="ibtn" type="button" aria-label="Sang phải">➡</button><button id="m-down" class="ibtn" type="button" aria-label="Xuống">⬇</button><button id="m-me" type="button" class="btn sm wood">📍 Về nhà tôi</button></div>
-          <p class="muted">🏡 là nông trại của một người chơi, 🟢 là đang online, ⭐ là nhà bạn. Chạm vào nhà để ghé thăm và tưới giúp. Nhà mới luôn mọc ở rìa làng, nên bạn bè vào sau sẽ ở gần nhau.</p>
+          <div id="map" class="map" role="grid" aria-label="Village map"></div>
+          <div class="pad"><button id="m-up" class="ibtn" type="button" aria-label="Up" data-i18n-attr="aria-label:map_up">⬆</button><button id="m-left" class="ibtn" type="button" aria-label="Left" data-i18n-attr="aria-label:map_left">⬅</button><button id="m-right" class="ibtn" type="button" aria-label="Right" data-i18n-attr="aria-label:map_right">➡</button><button id="m-down" class="ibtn" type="button" aria-label="Down" data-i18n-attr="aria-label:map_down">⬇</button><button id="m-me" type="button" class="btn sm wood" data-i18n="map_home">📍 My home</button></div>
+          <p class="muted" data-i18n="map_legend">🏡 is a player's farm, 🟢 means online, ⭐ is your home. Tap a house to visit and help water. New homes appear at the edge of the village, so friends who join after you live nearby.</p>
         </section>
         <section data-panel="friends" hidden>
-          <h3>Đang online (<span id="online-n">0</span>)</h3>
+          <h3 id="online-h">Online (0)</h3>
           <ul id="online" class="list"></ul>
-          <h3>🏆 Bảng xếp hạng</h3>
+          <h3 data-i18n="board_h">🏆 Leaderboard</h3>
           <ol id="board" class="list"></ol>
         </section>
         <section data-panel="chat" hidden class="chat">
           <div id="chatlog" class="chatlog" aria-live="polite"></div>
-          <form id="chatform"><label class="sr-only" for="chatin">Tin nhắn</label><input id="chatin" maxlength="140" placeholder="Nói gì đó với cả làng…" autocomplete="off"><button class="btn sm">Gửi</button></form>
+          <form id="chatform"><label class="sr-only" for="chatin" data-i18n="chat_label">Message</label><input id="chatin" maxlength="140" placeholder="Say something to the village…" data-i18n-attr="placeholder:chat_ph" autocomplete="off"><button class="btn sm" data-i18n="chat_send">Send</button></form>
         </section>
       </div>
     </aside>
   </div>
 </div>
 
-<aside id="ad-below" class="ad-slot" hidden aria-label="Quảng cáo"></aside>
+<aside id="ad-below" class="ad-slot" hidden aria-label="Advertisement" data-i18n-attr="aria-label:ad"></aside>
 
-<main id="huong-dan" class="info">
+<main id="guide" class="info">
   <section>
-    <h2>Làng Nông Online là game gì?</h2>
-    <p><strong>Làng Nông Online</strong> là game nông trại 3D nhiều người chơi chạy ngay trên trình duyệt. Mỗi người có một nông trại riêng trên hòn đảo nhỏ: gieo hạt, tưới nước, thu hoạch rồi bán nông sản lấy xu để mở rộng ruộng. Điểm khác biệt là bạn không chơi một mình: bạn bè ở xa có thể <strong>ghé vườn tưới giúp</strong>, trò chuyện trong chat làng và cùng nhau góp đầy kho thóc chung. Game miễn phí, không cần tải, chơi được trên điện thoại và máy tính.</p>
+    <h2 data-i18n="info_what_h">What is Farm Village Online?</h2>
+    <p data-i18n-html="info_what_html"><strong>Farm Village Online</strong> is a free multiplayer 3D farming game that runs right in your browser. Everyone gets their own farm on a little floating island: plant seeds, water them, harvest and sell your crops for coins to expand your fields. You never farm alone: friends far away can <strong>visit and water your crops</strong>, chat with the village and fill the shared silo together. No download, works on phones and computers.</p>
   </section>
   <section>
-    <h2>Cách chơi</h2>
+    <h2 data-i18n="info_how_h">How to play</h2>
     <ol class="steps">
-      <li><strong>Mua hạt giống</strong> ở Cửa hàng, chọn hạt trên thanh hạt giống rồi chạm vào ô đất trống để gieo.</li>
-      <li><strong>Tưới nước</strong>: chạm vào cây đang lớn để cây chín nhanh hơn (giảm 20% thời gian còn lại, mỗi vụ một lần).</li>
-      <li><strong>Thu hoạch</strong> khi cây chín và có dấu vàng nhấp nháy, rồi vào Kho để bán lấy xu và kinh nghiệm.</li>
-      <li><strong>Thăm bạn bè</strong>: tưới giúp vườn người khác để cả hai cùng có thưởng.</li>
-      <li><strong>Bản đồ làng</strong>: mọi nông trại nằm trên một bản đồ chung, thấy hàng xóm đang online và ghé thăm.</li>
-      <li><strong>Kho thóc làng</strong>: cả làng cùng góp nông sản; kho đầy thì mọi người được cây chín nhanh hơn 20% trong 20 phút.</li>
-      <li><strong>Lên cấp</strong> để mở khóa cây giá trị hơn và mở rộng nông trại lên tối đa 36 ô.</li>
+      <li data-i18n-html="step1_html"><strong>Buy seeds</strong> in the Shop, pick a seed in the seed bar and tap an empty plot to plant it.</li>
+      <li data-i18n-html="step2_html"><strong>Water</strong>: tap a growing crop to make it ripen faster (20% less remaining time, once per season).</li>
+      <li data-i18n-html="step3_html"><strong>Harvest</strong> when a crop is ripe and has a blinking gold marker, then sell it in the Barn for coins and XP.</li>
+      <li data-i18n-html="step4_html"><strong>Visit friends</strong>: water other players' farms so you both get rewards.</li>
+      <li data-i18n-html="step5_html"><strong>Village map</strong>: every farm sits on one shared map, so you can see neighbours who are online and drop by.</li>
+      <li data-i18n-html="step6_html"><strong>Village silo</strong>: everyone donates produce; when the silo is full, the whole village gets crops that grow 20% faster for 20 minutes.</li>
+      <li data-i18n-html="step7_html"><strong>Level up</strong> to unlock more valuable crops and grow your farm up to 36 plots.</li>
     </ol>
-    <p>Điều khiển cảnh 3D: kéo để xoay nông trại, lăn chuột hoặc chụm hai ngón để phóng to, thu nhỏ; kéo hai ngón (hoặc giữ Shift và kéo) để di chuyển.</p>
+    <p data-i18n="controls">3D controls: drag to rotate the farm, scroll or pinch to zoom, drag with two fingers (or hold Shift and drag) to move around.</p>
   </section>
   <section>
-    <h2>Các loại cây trồng</h2>
+    <h2 data-i18n="crops_h">Crops</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th scope="col">Cây</th><th scope="col">Mở khóa</th><th scope="col">Giá hạt</th><th scope="col">Thời gian chín</th><th scope="col">Giá bán</th></tr></thead>
+      <thead><tr><th scope="col" data-i18n="th_crop">Crop</th><th scope="col" data-i18n="th_unlock">Unlocks</th><th scope="col" data-i18n="th_seed">Seed price</th><th scope="col" data-i18n="th_time">Grow time</th><th scope="col" data-i18n="th_sell">Sell price</th></tr></thead>
       <tbody>
-        <tr><th scope="row">🥕 Cà rốt</th><td>Cấp 1</td><td>5 xu</td><td>30 giây</td><td>9 xu</td></tr>
-        <tr><th scope="row">🌾 Lúa mì</th><td>Cấp 1</td><td>8 xu</td><td>1 phút</td><td>15 xu</td></tr>
-        <tr><th scope="row">🍅 Cà chua</th><td>Cấp 3</td><td>20 xu</td><td>3 phút</td><td>48 xu</td></tr>
-        <tr><th scope="row">🌽 Ngô</th><td>Cấp 5</td><td>40 xu</td><td>6 phút</td><td>105 xu</td></tr>
-        <tr><th scope="row">🎃 Bí ngô</th><td>Cấp 8</td><td>90 xu</td><td>15 phút</td><td>260 xu</td></tr>
+        <tr><th scope="row">🥕 <span data-i18n="crop_carrot">Carrot</span></th><td data-i18n="lv_n" data-i18n-n="1">Level 1</td><td data-i18n="coins_n" data-i18n-n="5">5 coins</td><td data-i18n="d_sec" data-i18n-n="30">30 sec</td><td data-i18n="coins_n" data-i18n-n="9">9 coins</td></tr>
+        <tr><th scope="row">🌾 <span data-i18n="crop_wheat">Wheat</span></th><td data-i18n="lv_n" data-i18n-n="1">Level 1</td><td data-i18n="coins_n" data-i18n-n="8">8 coins</td><td data-i18n="d_min" data-i18n-n="1">1 min</td><td data-i18n="coins_n" data-i18n-n="15">15 coins</td></tr>
+        <tr><th scope="row">🍅 <span data-i18n="crop_tomato">Tomato</span></th><td data-i18n="lv_n" data-i18n-n="3">Level 3</td><td data-i18n="coins_n" data-i18n-n="20">20 coins</td><td data-i18n="d_min" data-i18n-n="3">3 min</td><td data-i18n="coins_n" data-i18n-n="48">48 coins</td></tr>
+        <tr><th scope="row">🌽 <span data-i18n="crop_corn">Corn</span></th><td data-i18n="lv_n" data-i18n-n="5">Level 5</td><td data-i18n="coins_n" data-i18n-n="40">40 coins</td><td data-i18n="d_min" data-i18n-n="6">6 min</td><td data-i18n="coins_n" data-i18n-n="105">105 coins</td></tr>
+        <tr><th scope="row">🎃 <span data-i18n="crop_pumpkin">Pumpkin</span></th><td data-i18n="lv_n" data-i18n-n="8">Level 8</td><td data-i18n="coins_n" data-i18n-n="90">90 coins</td><td data-i18n="d_min" data-i18n-n="15">15 min</td><td data-i18n="coins_n" data-i18n-n="260">260 coins</td></tr>
       </tbody>
     </table></div>
   </section>
-  <aside id="ad-content" class="ad-slot" hidden aria-label="Quảng cáo"></aside>
+  <aside id="ad-content" class="ad-slot" hidden aria-label="Advertisement" data-i18n-attr="aria-label:ad"></aside>
   <section>
-    <h2>Tính năng nổi bật</h2>
+    <h2 data-i18n="feat_h">Features</h2>
     <ul class="feat">
-      <li><strong>Nông trại 3D</strong> dựng trực tiếp trong trình duyệt: cây lớn dần qua từng giai đoạn, lá đung đưa theo gió, mây trôi quanh đảo.</li>
-      <li><strong>Nhiều người chơi thời gian thực</strong>: danh sách người đang online, chat chung của làng, bảng xếp hạng.</li>
-      <li><strong>Hợp tác thay vì cạnh tranh</strong>: tưới giúp nhau và cùng góp kho thóc để cả làng được mùa bội thu.</li>
-      <li><strong>Chơi mọi nơi</strong>: giao diện cảm ứng cho điện thoại, có thể thêm vào màn hình chính như một ứng dụng.</li>
-      <li><strong>Công bằng</strong>: máy chủ tính toàn bộ xu, kinh nghiệm và thời gian nên không thể gian lận từ trình duyệt.</li>
+      <li data-i18n-html="feat1_html"><strong>A real 3D farm</strong> rendered in your browser: crops grow through visible stages, leaves sway in the wind and clouds drift around the island.</li>
+      <li data-i18n-html="feat2_html"><strong>Real-time multiplayer</strong>: see who is online, chat with the whole village and climb the leaderboard.</li>
+      <li data-i18n-html="feat3_html"><strong>Cooperation, not competition</strong>: help water each other's crops and fill the silo so the whole village gets a bumper harvest.</li>
+      <li data-i18n-html="feat4_html"><strong>Play anywhere</strong>: touch-friendly on phones, and you can add it to your home screen like an app.</li>
+      <li data-i18n-html="feat5_html"><strong>Fair play</strong>: the server calculates all coins, XP and timers, so nobody can cheat from the browser.</li>
     </ul>
   </section>
   <section>
-    <h2>Câu hỏi thường gặp</h2>
-    <h3>Làng Nông Online có miễn phí không?</h3><p>Có. Game hoàn toàn miễn phí, chạy ngay trên trình duyệt, không cần tải hay cài đặt.</p>
-    <h3>Chơi trên điện thoại được không?</h3><p>Được. Game chạy trên trình duyệt của điện thoại và máy tính. Chạm vào ô đất để gieo, tưới, thu hoạch; kéo để xoay và chụm hai ngón để phóng to, thu nhỏ nông trại 3D.</p>
-    <h3>Cây có lớn khi tôi thoát game không?</h3><p>Có. Thời gian lớn tính theo đồng hồ máy chủ nên cây vẫn chín khi bạn rời đi.</p>
-    <h3>Chơi cùng bạn bè như thế nào?</h3><p>Mỗi người tạo một tài khoản. Mở Bản đồ làng hoặc danh sách Bạn bè để ghé thăm nông trại của nhau và tưới giúp. Cả làng cùng góp nông sản vào kho thóc chung để nhận mùa bội thu.</p>
-    <h3>Có gian lận được không?</h3><p>Không. Máy chủ tính toàn bộ xu, kinh nghiệm và thời gian; trình duyệt chỉ gửi yêu cầu hành động.</p>
-    <h3>Máy không hiển thị được 3D thì sao?</h3><p>Nếu trình duyệt không hỗ trợ WebGL, game tự chuyển sang giao diện 2D đơn giản với đầy đủ tính năng.</p>
+    <h2 data-i18n="faq_h">Frequently asked questions</h2>
+    <h3 data-i18n="faq_q1">Is Farm Village Online free?</h3><p data-i18n="faq_a1">Yes. The game is completely free and runs right in your browser, with nothing to download or install.</p>
+    <h3 data-i18n="faq_q2">Can I play on my phone?</h3><p data-i18n="faq_a2">Yes. The game works in the browser on phones and computers. Tap a plot to plant, water or harvest; drag to rotate and pinch to zoom the 3D farm.</p>
+    <h3 data-i18n="faq_q3">Do my crops keep growing when I leave?</h3><p data-i18n="faq_a3">Yes. Growth uses the server clock, so your crops still ripen while you are away.</p>
+    <h3 data-i18n="faq_q4">How do I play with friends?</h3><p data-i18n="faq_a4">Each player creates an account. Open the Village map or the Friends list to visit each other's farms and help water. The whole village donates produce to the shared silo for a bumper harvest.</p>
+    <h3 data-i18n="faq_q5">Can people cheat?</h3><p data-i18n="faq_a5">No. The server calculates every coin, XP point and timer; the browser only sends the actions you take.</p>
+    <h3 data-i18n="faq_q6">What if my device can't show 3D?</h3><p data-i18n="faq_a6">If your browser doesn't support WebGL, the game automatically switches to a simple 2D view with all the same features.</p>
   </section>
-  <p class="back"><a class="btn" href="#stage">⬆ Lên chơi game</a></p>
+  <p class="back"><a class="btn" href="#stage" data-i18n="back">⬆ Back to the game</a></p>
 </main>
-<footer><small>© Làng Nông Online · <a href="/lien-he.html">Liên hệ</a> · <a href="/chinh-sach.html">Chính sách quyền riêng tư</a></small></footer>
-<noscript><p class="noscript">Làng Nông Online cần bật JavaScript để chơi.</p></noscript>
+<footer><small>© <span data-i18n="brand">Farm Village Online</span> · <a href="/lien-he.html" data-i18n="footer_contact">Contact</a> · <a href="/chinh-sach.html" data-i18n="footer_privacy">Privacy policy</a></small></footer>
+<noscript><p class="noscript">Farm Village Online needs JavaScript to play.</p></noscript>
+<script src="/i18n.js?v=3" defer></script>
 <script src="/ads-config.js?v=2" defer></script>
-<script src="/game.js?v=2" defer></script>
-<script type="module" src="/farm3d.js?v=2" id="m3d"></script>
+<script src="/game.js?v=3" defer></script>
+<script type="module" src="/farm3d.js?v=3" id="m3d"></script>
 <script src="/ads.js?v=2" defer></script>
 </body>
 </html>

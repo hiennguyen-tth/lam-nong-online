@@ -59,13 +59,14 @@ test('SEO trung thực: JSON-LD hợp lệ, không có đánh giá giả, FAQ kh
   const game = ld['@graph'].find((n) => [].concat(n['@type']).includes('VideoGame'));
   assert.equal(game.url, 'https://lamnong.example/'); assert.equal(game.image, 'https://lamnong.example/og.png'); assert.equal(game.offers.price, '0');
   const faq = ld['@graph'].find((n) => n['@type'] === 'FAQPage'); assert.ok(faq.mainEntity.length >= 4);
-  for (const q of faq.mainEntity) { assert.ok(html.includes(`<h3>${q.name}</h3>`), 'câu hỏi phải hiển thị trên trang: ' + q.name); assert.ok(html.includes(`<p>${q.acceptedAnswer.text}</p>`), 'câu trả lời phải hiển thị: ' + q.name); }
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  for (const q of faq.mainEntity) { assert.match(html, new RegExp(`<h3[^>]*>${esc(q.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</h3>`), 'câu hỏi phải hiển thị trên trang: ' + q.name); assert.match(html, new RegExp(`<p[^>]*>${esc(q.acceptedAnswer.text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</p>`), 'câu trả lời phải hiển thị: ' + q.name); }
   assert.equal((html.match(/<h1>/g) || []).length, 1); assert.match(html, /property="og:image" content="https:\/\/lamnong\.example\/og\.png"/); assert.match(html, /name="twitter:card" content="summary_large_image"/);
   const png = Buffer.from(await (await fetch(base + '/og.png')).arrayBuffer()); assert.equal(png.readUInt32BE(16), 1200); assert.equal(png.readUInt32BE(20), 630);
-  const man = await (await fetch(base + '/manifest.webmanifest')).json(); assert.equal(man.lang, 'vi'); assert.equal(man.display, 'standalone');
+  const man = await (await fetch(base + '/manifest.webmanifest')).json(); assert.equal(man.lang, 'en'); assert.equal(man.display, 'standalone');
   for (const ic of man.icons) assert.equal((await fetch(base + ic.src)).status, 200, ic.src);
   const sm = await (await fetch(base + '/sitemap.xml')).text(); assert.match(sm, /<loc>https:\/\/lamnong\.example\/<\/loc>/); assert.ok(!sm.includes('%BASE_URL%'));
-  for (const p of ['/chinh-sach.html', '/chinh-sach', '/lien-he.html']) { const t = await (await fetch(base + p)).text(); assert.match(t, /lang="vi"/); assert.match(t, /<h1>/); }
+  for (const p of ['/chinh-sach.html', '/chinh-sach', '/lien-he.html']) { const t = await (await fetch(base + p)).text(); assert.match(t, /<html lang="en"/); assert.match(t, /<section lang="vi"/); assert.match(t, /<h1>/); }
   assert.match(await (await fetch(base + '/chinh-sach.html')).text(), /quảng cáo/i);
   await app.close();
 });
@@ -97,4 +98,42 @@ test('FRAME_ANCESTORS: mặc định cấm nhúng; chỉ cho phép đúng các g
 test('keep-alive: workflow gọi /healthz mỗi 10 phút, không dùng secret', () => {
   const y = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'keepalive.yml'), 'utf8');
   assert.match(y, /cron: "\*\/10 \* \* \* \*"/); assert.match(y, /workflow_dispatch/); assert.match(y, /https:\/\/lam-nong-online\.onrender\.com\/healthz/); assert.match(y, /--retry \d/); assert.ok(!/secrets\./.test(y));
+});
+
+test('i18n: mọi từ điển có đủ khóa và đúng tham số như en.json', () => {
+  const dir = path.join(__dirname, '..', 'public', 'i18n');
+  const en = JSON.parse(fs.readFileSync(path.join(dir, 'en.json'), 'utf8'));
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
+  for (const code of ['en', 'vi', 'es', 'pt-BR', 'id', 'fr', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'th']) assert.ok(files.includes(code + '.json'), 'thiếu ngôn ngữ ' + code);
+  const ph = (v) => [...v.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+  for (const f of files) {
+    const d = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+    for (const k of Object.keys(en)) { assert.equal(typeof d[k], 'string', `${f} thiếu khóa ${k}`); assert.ok(d[k].trim(), `${f}: ${k} rỗng`); assert.equal(ph(d[k]), ph(en[k]), `${f}: tham số của ${k} khác en`); }
+    for (const k of Object.keys(d)) assert.ok(k in en, `${f} có khóa thừa ${k}`);
+    for (const k of Object.keys(d).filter((x) => x.endsWith('_html'))) assert.ok(!/<(script|iframe|img|a)\b|\son\w+=/i.test(d[k]), `${f}: ${k} chỉ được dùng thẻ định dạng đơn giản`);
+  }
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  for (const m of html.matchAll(/data-i18n(?:-html)?="(\w+)"/g)) assert.ok(m[1] in en, 'index.html dùng khóa không có: ' + m[1]);
+  for (const m of html.matchAll(/data-i18n-attr="([^"]+)"/g)) for (const pair of m[1].split(';')) assert.ok(pair.split(':')[1] in en, 'index.html dùng khóa không có: ' + pair);
+  for (const m of fs.readFileSync(path.join(__dirname, '..', 'public', 'game.js'), 'utf8').matchAll(/\bT\('(\w+)'[,)]/g)) assert.ok(m[1] in en, 'game.js dùng khóa không có: ' + m[1]);
+});
+
+test('i18n: trang chủ mặc định tiếng Anh, ?lang= dựng sẵn đúng ngôn ngữ, có hreflang', async () => {
+  const { app, base } = await boot();
+  const en = await (await fetch(base + '/')).text();
+  assert.match(en, /<html lang="en">/); assert.match(en, /<title>Farm Village Online/); assert.match(en, /rel="canonical" href="https:\/\/lamnong\.example\/"/);
+  assert.match(en, /hreflang="x-default" href="https:\/\/lamnong\.example\/"/); assert.match(en, /hreflang="vi" href="https:\/\/lamnong\.example\/\?lang=vi"/); assert.match(en, /hreflang="zh-CN"/);
+  assert.ok(!/%T:|%CANONICAL%|%FAQ_LD%/.test(en));
+  const vi = await (await fetch(base + '/?lang=vi')).text();
+  assert.match(vi, /<html lang="vi">/); assert.match(vi, /<title>Làng Nông Online/); assert.match(vi, /rel="canonical" href="https:\/\/lamnong\.example\/\?lang=vi"/);
+  assert.match(vi, /<h3 data-i18n="faq_q1">Làng Nông Online có miễn phí không\?<\/h3>/); assert.match(vi, /placeholder="vd: nongdan_vui"/);
+  const ld = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(vi)[1]);
+  assert.equal(ld['@graph'].find((n) => n['@type'] === 'FAQPage').mainEntity[0].name, 'Làng Nông Online có miễn phí không?');
+  const ja = await (await fetch(base + '/?lang=JA')).text(); assert.match(ja, /<html lang="ja">/);
+  assert.match(await (await fetch(base + '/?lang=zh')).text(), /<html lang="zh-CN">/);
+  assert.match(await (await fetch(base + '/?lang=xx%22%3E%3Cscript%3E')).text(), /<html lang="en">/);
+  const a = await fetch(base + '/'), b = await fetch(base + '/?lang=de'); assert.notEqual(a.headers.get('etag'), b.headers.get('etag'));
+  const sm = await (await fetch(base + '/sitemap.xml')).text(); assert.match(sm, /hreflang="th" href="https:\/\/lamnong\.example\/\?lang=th"/);
+  const man = await (await fetch(base + '/manifest.webmanifest')).json(); assert.match(man.name, /Farm Village Online/);
+  await app.close();
 });

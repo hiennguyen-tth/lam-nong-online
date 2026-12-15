@@ -1,18 +1,13 @@
 'use strict';
-// Làng Nông Online – logic giao diện. Cảnh 3D nằm ở farm3d.js (window.Farm3D); nếu không có WebGL thì dùng lưới 2D bên dưới.
+// Farm Village Online (Làng Nông Online) – logic giao diện. Mọi chữ hiển thị lấy từ i18n.js. Cảnh 3D nằm ở farm3d.js (window.Farm3D); nếu không có WebGL thì dùng lưới 2D bên dưới.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const ERR = { bad_name: 'Tên không hợp lệ (3–16 ký tự: chữ, số, _).', bad_password: 'Mật khẩu 8–128 ký tự.', name_taken: 'Tên đã có người dùng.',
-    bad_credentials: 'Sai tên hoặc mật khẩu.', rate_limited: 'Bạn thao tác quá nhanh, chờ chút nhé.', register_limit: 'Đã đạt giới hạn tạo tài khoản hôm nay.',
-    level_too_low: 'Chưa đủ cấp để dùng cây này.', not_enough_coins: 'Không đủ xu.', no_seed: 'Hết hạt giống – hãy mua thêm.', plot_busy: 'Ô này đang có cây.',
-    plot_empty: 'Ô này đang trống.', not_ready: 'Cây chưa chín.', already_ready: 'Cây đã chín rồi.', already_watered: 'Ô này đã được tưới ở vụ này.',
-    cannot_help_self: 'Không thể tưới giúp chính mình.', not_enough_items: 'Không đủ nông sản.', max_plots: 'Đã đạt tối đa số ô.', chat_too_fast: 'Chat chậm lại một chút.',
-    server_full: 'Máy chủ đầy.', unauthorized: 'Phiên hết hạn, hãy đăng nhập lại.', no_such_player: 'Không tìm thấy người chơi.', busy: 'Máy chủ đang bận, thử lại sau vài giây.',
-    network: 'Không kết nối được máy chủ (máy chủ miễn phí có thể mất ~1 phút để thức dậy). Hãy thử lại.', bad_response: 'Máy chủ trả lời lạ, hãy thử lại.', bad_request: 'Yêu cầu không hợp lệ.' };
-  const TITLES = { shop: '🛒 Cửa hàng hạt giống', barn: '🏠 Kho nông sản', village: '🌾 Kho thóc làng', map: '🗺️ Bản đồ làng', friends: '👥 Bạn bè & xếp hạng', chat: '💬 Chat làng' };
+  const T = (k, p) => (window.I18N ? window.I18N.t(k, p) : k);
+  const PANELS = ['shop', 'barn', 'village', 'map', 'friends', 'chat'];
+  const cropName = (k) => { const v = T('crop_' + k); return v === 'crop_' + k ? (cfg && cfg.crops[k] ? cfg.crops[k].name : k) : v; };
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* chế độ riêng tư */ } } };
   let village = null, mapC = null, panel = null, token = store.get('ln_token'), cfg = null, st = null, es = null, offset = 0, sel = null, visiting = null, visitFarm = null, retry = 1000;
-  let F = null, use2d = false, unread = 0, lastLevel = 0, toastT = 0, muted = store.get('ln_mute') === '1', actx = null;
+  let lastOnline = [], F = null, use2d = false, unread = 0, lastLevel = 0, toastT = 0, muted = store.get('ln_mute') === '1', actx = null;
 
   const api = async (path, body, method) => {
     let r;
@@ -25,9 +20,9 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const btn = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
   const toast = (m, bad) => { const t = $('toast'); t.textContent = m; t.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast'; }, bad ? 4500 : 2600); };
-  const say = (e) => { toast(ERR[e] || 'Lỗi: ' + e, true); sfx('err'); };
-  const fmt = (ms) => { const s = Math.ceil(ms / 1000); return s >= 60 ? Math.floor(s / 60) + 'p' + String(s % 60).padStart(2, '0') : s + 's'; };
-  const dur = (ms) => (ms >= 60000 ? ms / 60000 + ' phút' : ms / 1000 + ' giây');
+  const say = (e) => { const m = T('err_' + e); toast(m === 'err_' + e ? T('err_prefix', { e }) : m, true); sfx('err'); };
+  const fmt = (ms) => { const s = Math.ceil(ms / 1000); return s >= 60 ? T('t_m', { m: Math.floor(s / 60), ss: String(s % 60).padStart(2, '0') }) : T('t_s', { s }); };
+  const dur = (ms) => (ms >= 60000 ? T('d_min', { n: ms / 60000 }) : T('d_sec', { n: ms / 1000 }));
   const nowS = () => Date.now() + offset;
 
   // ----- Âm thanh nhỏ tự tổng hợp (không tải file) -----
@@ -50,6 +45,7 @@
   // ----- Cảnh 3D / dự phòng 2D -----
   function attach3d() {
     F = window.Farm3D; if (!F) return fallback2d();
+    if (F.setFormat) F.setFormat(fmt);
     use2d = false; document.body.classList.add('has3d'); document.body.classList.remove('no3d'); $('loader').hidden = true;
     F.onTile = (i) => clickPlot(i);
     F.onProp = (name) => { sfx('tap'); openPanel({ barn: 'barn', silo: 'village', shop: 'shop', expand: 'shop' }[name]); if (name === 'expand') $('btn-expand').focus(); };
@@ -57,7 +53,7 @@
   }
   function fallback2d() {
     if (F) return; use2d = true; document.body.classList.add('no3d'); const l = $('loader'); l.hidden = !!st;
-    l.textContent = 'Thiết bị này không bật được 3D (WebGL) – game sẽ dùng giao diện 2D đơn giản.'; if (st) renderFarm2d();
+    l.removeAttribute('data-i18n'); l.dataset.i18n = 'no3d'; l.textContent = T('no3d'); if (st) renderFarm2d();
   }
   window.addEventListener('farm3d:ready', attach3d); window.addEventListener('farm3d:fail', fallback2d);
   const m3d = $('m3d'); if (m3d) m3d.addEventListener('error', fallback2d);
@@ -68,7 +64,7 @@
     if (!F) return;
     if (visiting) F.setFarm({ plots: visitFarm.plots, off: visitFarm.off, view: 'visit', owner: visiting, canExpand: false });
     else F.setFarm({ plots: st.plots, off: offset, view: 'own', owner: st.name, canExpand: st.nextPlotPrice != null });
-    F.setLabels({ barn: '🏠 Kho', silo: '🌾 Kho làng', shop: '🛒 Cửa hàng', expand: st.nextPlotPrice != null ? `➕ Mở ô · ${st.nextPlotPrice}🪙` : '' });
+    F.setLabels({ barn: T('lbl_barn'), silo: T('lbl_silo'), shop: T('lbl_shop'), expand: st.nextPlotPrice != null ? T('lbl_expand', { p: st.nextPlotPrice }) : '' });
   }
   function layout() { // báo cho cảnh 3D biết vùng nào bị giao diện che
     if (!F) return; const stage = $('stage'), W = stage.clientWidth, H = stage.clientHeight; let t = 0, r = 0, b = 0;
@@ -85,17 +81,18 @@
 
   // ----- Khởi động / tài khoản -----
   async function boot() {
+    if (window.I18N) await window.I18N.ready;
     cfg = await api('/api/config');
     if (!cfg.crops) { cfg = null; setTimeout(boot, 4000); return; }
     if (token) enter();
   }
   async function auth(kind) {
     const err = $('auth-err'); err.textContent = '';
-    if (!cfg) { err.textContent = 'Đang đánh thức máy chủ, chờ vài giây rồi thử lại…'; return; }
+    if (!cfg) { err.textContent = T('waking'); return; }
     const bs = [$('btn-login'), $('btn-register')]; bs.forEach((b) => (b.disabled = true));
     const j = await api('/api/' + kind, { name: $('f-name').value.trim(), password: $('f-pass').value });
     bs.forEach((b) => (b.disabled = false));
-    if (j.error) { err.textContent = ERR[j.error] || j.error; return; }
+    if (j.error) { const m = T('err_' + j.error); err.textContent = m === 'err_' + j.error ? j.error : m; return; }
     token = j.token; store.set('ln_token', token); $('f-pass').value = ''; sfx('level'); enter();
   }
   async function enter() {
@@ -116,8 +113,8 @@
     es.addEventListener('village', (e) => renderVillage(JSON.parse(e.data)));
     es.addEventListener('online', (e) => renderOnline(JSON.parse(e.data)));
     es.addEventListener('chat', (e) => addChat(JSON.parse(e.data)));
-    es.addEventListener('event', (e) => toast(JSON.parse(e.data).msg));
-    es.onerror = () => { es.close(); if (!token) return; toast('Mất kết nối, đang thử lại (máy chủ miễn phí có thể mất ~1 phút để thức dậy)…', true); setTimeout(connect, retry); retry = Math.min(retry * 2, 30000); };
+    es.addEventListener('event', (e) => { const d = JSON.parse(e.data); toast(d.code === 'helped_you' ? T('ev_helped', { name: d.name }) : d.code === 'silo_full' ? T('ev_silo') : d.msg); });
+    es.onerror = () => { es.close(); if (!token) return; toast(T('reconnect'), true); setTimeout(connect, retry); retry = Math.min(retry * 2, 30000); };
   }
   function logout(silent) {
     if (!silent && token) api('/api/logout', {});
@@ -130,15 +127,15 @@
   function apply(s) {
     const prevCoins = st ? st.coins : s.coins;
     st = s; offset = s.serverNow - Date.now();
-    $('hud-name').textContent = s.name; $('hud-level').textContent = s.level; $('hud-coins').textContent = s.coins;
+    $('hud-name').textContent = s.name; $('hud-lv').textContent = T('hud_lv', { n: s.level }); $('hud-coins').textContent = s.coins;
     const pct = Math.max(0, Math.min(100, ((s.xp - s.xpThis) / (s.xpNext - s.xpThis)) * 100));
     $('hud-xp').style.width = pct + '%'; $('hud-xpbar').setAttribute('aria-valuenow', String(Math.round(pct)));
     if (s.coins !== prevCoins) { const c = $('hud-coins').parentElement; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
-    if (lastLevel && s.level > lastLevel) { toast(`🎉 Lên cấp ${s.level}! Xem Cửa hàng để mở cây mới.`); sfx('level'); }
+    if (lastLevel && s.level > lastLevel) { toast(T('levelup', { n: s.level })); sfx('level'); }
     lastLevel = s.level;
     if (!sel || !(s.seeds[sel] > 0)) sel = Object.keys(cfg.crops).find((k) => s.seeds[k] > 0) || null;
     renderSeedbar(); renderBarn(); renderShop(); renderGive(); paintBadges();
-    const b = $('btn-expand'); b.hidden = s.nextPlotPrice == null; b.disabled = s.coins < s.nextPlotPrice; b.textContent = `➕ Mở thêm 1 ô đất (${s.nextPlotPrice}🪙)`;
+    const b = $('btn-expand'); b.hidden = s.nextPlotPrice == null; b.disabled = s.coins < s.nextPlotPrice; b.textContent = T('expand', { p: s.nextPlotPrice });
     if (!visiting) syncView();
   }
   function paintBadges() {
@@ -159,29 +156,29 @@
     const plots = plotsNow(), t = Date.now() + (visiting ? visitFarm.off : offset), kids = $('farm2d').children;
     for (let i = 0; i < kids.length; i++) {
       const b = kids[i], c = plots[i];
-      if (!c) { if (b.dataset.k !== 'e') { b.dataset.k = 'e'; b.className = 'plot'; b.textContent = '＋'; b.setAttribute('aria-label', `Ô ${i + 1}: trống`); } continue; }
-      const ready = t >= c.readyAt, cr = cfg.crops[c.crop] || { emoji: '🌱', name: c.crop }, label = ready ? 'Chín!' : fmt(c.readyAt - t) + (c.watered ? ' 💧' : '');
+      if (!c) { if (b.dataset.k !== 'e') { b.dataset.k = 'e'; b.className = 'plot'; b.textContent = '＋'; b.setAttribute('aria-label', T('plot_empty', { n: i + 1 })); } continue; }
+      const ready = t >= c.readyAt, cr = cfg.crops[c.crop] || { emoji: '🌱' }, label = ready ? T('ready') : fmt(c.readyAt - t) + (c.watered ? ' 💧' : '');
       b.dataset.k = 'c'; b.className = 'plot' + (ready ? ' ready' : '') + (c.watered ? ' wet' : '');
       if (use2d) b.replaceChildren(el('span', '', ready ? cr.emoji : '🌱'), el('small', '', label));
       else if (b.childElementCount) b.textContent = '';
-      b.setAttribute('aria-label', `Ô ${i + 1}: ${cr.name}, ${ready ? 'đã chín' : 'còn ' + label}`);
+      b.setAttribute('aria-label', T('plot_crop', { n: i + 1, crop: cropName(c.crop), state: ready ? T('state_ready') : T('state_left', { t: label }) }));
     }
     const hint = $('hint');
     if (visiting) hint.hidden = true;
-    else { hint.hidden = st.level >= 4; hint.textContent = sel || st.plots.some(Boolean) ? 'Chạm ô đất: gieo 🌱 · tưới 💧 · thu hoạch ✨' : 'Hết hạt giống rồi – mở 🛒 Cửa hàng để mua thêm.'; }
+    else { hint.hidden = st.level >= 4; hint.textContent = sel || st.plots.some(Boolean) ? T('hint') : T('hint_noseed'); }
   }
   async function clickPlot(i) {
     if (!st) return;
     if (visiting) {
       const who = visiting, r = await api('/api/action', { type: 'helpWater', user: who, plot: i });
       if (r.error) { if (F) F.fx('deny', i); return say(r.error); }
-      sfx('water'); if (F) { F.fx('water', i); F.floatText(i, r.rewarded ? '💧 +1🪙 +1 XP' : '💧 Đã tưới giúp'); }
-      toast('Đã tưới giúp 💧' + (r.rewarded ? ' +1🪙 +1 XP' : '')); if (r.state) apply(r.state);
+      sfx('water'); if (F) { F.fx('water', i); F.floatText(i, r.rewarded ? '💧 +1🪙 +1 XP' : T('fx_helped')); }
+      toast(T(r.rewarded ? 'helped_reward' : 'helped')); if (r.state) apply(r.state);
       return visiting === who ? openFarm(who, true) : undefined;
     }
     const c = st.plots[i], t = nowS(); let r, kind;
     if (!c) {
-      if (!sel) { toast('Chưa có hạt giống – hãy mua ở Cửa hàng.', true); openPanel('shop'); return; }
+      if (!sel) { toast(T('need_seed'), true); openPanel('shop'); return; }
       kind = 'plant'; r = await api('/api/action', { type: 'plant', plot: i, crop: sel });
     } else if (t >= c.readyAt) { kind = 'harvest'; r = await api('/api/action', { type: 'harvest', plot: i }); }
     else { kind = 'water'; r = await api('/api/action', { type: 'water', plot: i }); }
@@ -189,9 +186,9 @@
     sfx(kind);
     if (F) {
       F.fx(kind, i, c && c.crop);
-      if (kind === 'harvest') { const cr = cfg.crops[c.crop]; F.floatText(i, `+1 ${cr.emoji}  +${cr.xp} XP`, 'gold'); }
-      else if (kind === 'water') F.floatText(i, '💧 Nhanh hơn 20%', 'blue');
-    } else toast(kind === 'harvest' ? `Thu hoạch +1 ${cfg.crops[c.crop].emoji}` : kind === 'water' ? 'Đã tưới 💧' : 'Đã gieo hạt 🌱');
+      if (kind === 'harvest') { const cr = cfg.crops[c.crop]; F.floatText(i, T('fx_harvest', { e: cr.emoji, xp: cr.xp }), 'gold'); }
+      else if (kind === 'water') F.floatText(i, T('fx_water'), 'blue');
+    } else toast(kind === 'harvest' ? T('toast_harvest', { e: cfg.crops[c.crop].emoji }) : kind === 'water' ? T('toast_water') : T('toast_plant'));
     if (r.state) apply(r.state);
   }
   function renderSeedbar() {
@@ -199,18 +196,18 @@
     for (const [k, c] of Object.entries(cfg.crops)) {
       const n = st.seeds[k] || 0; if (!n) continue;
       const b = btn('seed' + (sel === k ? ' sel' : ''), '', () => { sel = k; sfx('tap'); renderSeedbar(); });
-      b.append(el('span', 'em', c.emoji), el('small', '', c.name), el('i', 'n', '×' + n)); b.setAttribute('aria-pressed', String(sel === k)); b.setAttribute('aria-label', `Hạt ${c.name}, còn ${n}`);
+      b.append(el('span', 'em', c.emoji), el('small', '', cropName(k)), el('i', 'n', '×' + n)); b.setAttribute('aria-pressed', String(sel === k)); b.setAttribute('aria-label', T('seed_aria', { crop: cropName(k), n }));
       bar.appendChild(b);
     }
-    const more = btn('seed add', '', () => openPanel('shop')); more.append(el('span', 'em', '🛒'), el('small', '', bar.children.length ? 'Mua thêm' : 'Mua hạt giống')); bar.appendChild(more);
+    const more = btn('seed add', '', () => openPanel('shop')); more.append(el('span', 'em', '🛒'), el('small', '', bar.children.length ? T('buy_more') : T('buy_seeds'))); bar.appendChild(more);
   }
   const act = async (body, ok) => { const r = await api('/api/action', body); if (r.error) return say(r.error); ok(r); if (r.state) apply(r.state); };
   function renderShop() {
     const d = $('shop'); d.replaceChildren();
     for (const [k, c] of Object.entries(cfg.crops)) {
       const locked = st.level < c.level, row = el('div', 'row' + (locked ? ' locked' : ''));
-      const info = el('div', 'row-info'); info.append(el('b', '', `${c.emoji} ${c.name}`), el('small', '', locked ? `🔒 Mở khóa ở cấp ${c.level}` : `Chín sau ${dur(c.growMs)} · bán ${c.sellPrice}🪙 · +${c.xp} XP`));
-      const buy = (q) => { const b = btn('btn sm' + (q > 1 ? ' gold' : ''), `×${q} · ${c.seedPrice * q}🪙`, () => act({ type: 'buy', crop: k, qty: q }, () => { sfx('buy'); sel = k; toast(`Đã mua ${q} hạt ${c.name} ${c.emoji}`); })); b.disabled = locked || st.coins < c.seedPrice * q; b.setAttribute('aria-label', `Mua ${q} hạt ${c.name} giá ${c.seedPrice * q} xu`); return b; };
+      const info = el('div', 'row-info'); info.append(el('b', '', `${c.emoji} ${cropName(k)}`), el('small', '', locked ? T('locked', { n: c.level }) : T('shop_row', { t: dur(c.growMs), p: c.sellPrice, xp: c.xp })));
+      const buy = (q) => { const b = btn('btn sm' + (q > 1 ? ' gold' : ''), `×${q} · ${c.seedPrice * q}🪙`, () => act({ type: 'buy', crop: k, qty: q }, () => { sfx('buy'); sel = k; toast(T('bought', { n: q, crop: cropName(k), e: c.emoji })); })); b.disabled = locked || st.coins < c.seedPrice * q; b.setAttribute('aria-label', T('buy_aria', { n: q, crop: cropName(k), p: c.seedPrice * q })); return b; };
       const bs = el('div', 'row-btns'); bs.append(buy(1), buy(5)); row.append(info, bs); d.appendChild(row);
     }
   }
@@ -218,39 +215,39 @@
     const d = $('barn'); d.replaceChildren(); let any = false;
     for (const [k, n] of Object.entries(st.produce)) {
       if (!n || !cfg.crops[k]) continue; any = true; const c = cfg.crops[k], q = Math.min(n, 99), row = el('div', 'row');
-      const info = el('div', 'row-info'); info.append(el('b', '', `${c.emoji} ${c.name} ×${n}`), el('small', '', `Giá bán ${c.sellPrice}🪙 mỗi cái`));
-      const bs = el('div', 'row-btns'); bs.append(btn('btn sm gold', `Bán ${q} · +${q * c.sellPrice}🪙`, () => act({ type: 'sell', item: k, qty: q }, (r) => { sfx('coin'); toast(`+${r.gain}🪙`); loadBoard(); })));
+      const info = el('div', 'row-info'); info.append(el('b', '', `${c.emoji} ${cropName(k)} ×${n}`), el('small', '', T('barn_row', { p: c.sellPrice })));
+      const bs = el('div', 'row-btns'); bs.append(btn('btn sm gold', T('sell', { n: q, p: q * c.sellPrice }), () => act({ type: 'sell', item: k, qty: q }, (r) => { sfx('coin'); toast(`+${r.gain}🪙`); loadBoard(); })));
       row.append(info, bs); d.appendChild(row);
     }
-    if (!any) d.appendChild(el('p', 'empty', 'Kho trống. Thu hoạch cây chín để có nông sản.'));
+    if (!any) d.appendChild(el('p', 'empty', T('barn_empty')));
   }
   function renderVillage(v) {
-    village = v; $('silo-round').textContent = v.round; const pct = Math.min(100, (v.points / v.goal) * 100);
+    village = v; $('silo-round').textContent = T('silo_round', { n: v.round }); const pct = Math.min(100, (v.points / v.goal) * 100);
     $('silo-bar').style.width = pct + '%'; $('silo-pb').setAttribute('aria-valuenow', String(Math.round(pct)));
-    $('silo-text').textContent = `${v.points} / ${v.goal} điểm`;
-    const top = $('silo-top'); top.replaceChildren(); v.top.forEach(([n, p]) => top.appendChild(el('li', '', `${n} – ${p} điểm`)));
-    if (!v.top.length) top.appendChild(el('li', 'empty', 'Chưa ai góp ở vụ này.'));
+    $('silo-text').textContent = T('silo_points', { a: v.points, b: v.goal });
+    const top = $('silo-top'); top.replaceChildren(); v.top.forEach(([n, p]) => top.appendChild(el('li', '', T('silo_row', { name: n, p }))));
+    if (!v.top.length) top.appendChild(el('li', 'empty', T('silo_none')));
     if (F) F.setSilo(v.points / v.goal);
     renderGive(); updateBuff();
   }
   function updateBuff() {
     const b = $('silo-buff'); if (!village || !st) { b.hidden = true; return; } const left = village.buffUntil - nowS();
-    b.hidden = left <= 0; if (left > 0) b.textContent = `✨ Mùa bội thu! Cây gieo bây giờ chín nhanh hơn 20% (còn ${fmt(left)})`;
+    b.hidden = left <= 0; if (left > 0) b.textContent = T('buff', { t: fmt(left) });
   }
   function renderGive() {
     const d = $('silo-give'); if (!st) return; d.replaceChildren();
     for (const [k, n] of Object.entries(st.produce)) {
       if (!n || !cfg.crops[k]) continue; const c = cfg.crops[k], q = Math.min(n, 99);
-      d.appendChild(btn('btn sm wood', `Góp ${c.emoji}×${q} (+${q * c.sellPrice} điểm)`, () => act({ type: 'donate', item: k, qty: q }, () => { sfx('coin'); toast('Cảm ơn bạn đã góp cho làng! 💚'); })));
+      d.appendChild(btn('btn sm wood', T('silo_give', { e: c.emoji, n: q, p: q * c.sellPrice }), () => act({ type: 'donate', item: k, qty: q }, () => { sfx('coin'); toast(T('silo_thanks')); })));
     }
-    if (!d.children.length) d.appendChild(el('p', 'empty', 'Bạn chưa có nông sản để góp.'));
+    if (!d.children.length) d.appendChild(el('p', 'empty', T('silo_give_none')));
   }
 
   // ----- Bảng trượt (cửa hàng, kho, làng, bản đồ, bạn bè, chat) -----
   function openPanel(name) {
-    if (!st || !TITLES[name]) return;
+    if (!st || !PANELS.includes(name)) return;
     if (panel === name) return closePanel();
-    panel = name; $('sheet').hidden = false; $('game').classList.add('sheet-open'); $('sheet-title').textContent = TITLES[name];
+    panel = name; $('sheet').hidden = false; $('game').classList.add('sheet-open'); $('sheet-title').textContent = T('title_' + name);
     document.querySelectorAll('#sheet section[data-panel]').forEach((s) => (s.hidden = s.dataset.panel !== name));
     document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('sel', b.dataset.panel === name));
     if (name === 'map') loadMap(); if (name === 'friends') loadBoard();
@@ -264,12 +261,12 @@
   async function loadMap(cx, cy) {
     const q = cx == null ? '' : `?cx=${cx}&cy=${cy}`; const w = await api('/api/world' + q); if (w.error) return say(w.error);
     mapC = w; const m = $('map'); m.replaceChildren(); const by = new Map(w.farms.map((f) => [f.x + ',' + f.y, f]));
-    $('map-info').textContent = `${w.total} nông trại · ${w.online} đang online · tọa độ (${w.cx}, ${w.cy})`;
+    $('map-info').textContent = T('map_info', { n: w.total, o: w.online, x: w.cx, y: w.cy });
     for (let y = w.cy - w.ry; y <= w.cy + w.ry; y++) for (let x = w.cx - w.rx; x <= w.cx + w.rx; x++) {
       const f = by.get(x + ',' + y); const t = el('button', 'tile'); t.type = 'button';
       if (f) {
         t.classList.add('farm'); if (f.name === st.name) t.classList.add('me');
-        t.textContent = f.name === st.name ? '⭐' : '🏡'; t.title = `${f.name} · Cấp ${f.level} · ${f.growing} đang lớn · ${f.ready} chín`;
+        t.textContent = f.name === st.name ? '⭐' : '🏡'; t.title = T('map_tile', { name: f.name, lv: f.level, g: f.growing, r: f.ready });
         t.setAttribute('aria-label', t.title);
         if (f.online) t.appendChild(el('span', 'dot')); if (f.ready) t.appendChild(el('span', 'rd', '🌟' + f.ready));
         t.appendChild(el('span', 'nm', f.name));
@@ -284,10 +281,10 @@
   }
   const pan = (dx, dy) => mapC && loadMap(mapC.cx + dx * 3, mapC.cy + dy * 3);
   function renderOnline(list) {
-    $('online-n').textContent = list.length; const ul = $('online'); ul.replaceChildren();
+    lastOnline = list; $('online-h').textContent = T('online_h', { n: list.length }); const ul = $('online'); ul.replaceChildren();
     const others = st ? list.filter((n) => n !== st.name).length : 0, bo = $('badge-online'); bo.hidden = !others; bo.textContent = others > 99 ? '99+' : others;
     for (const n of list) {
-      const li = el('li', '', n); if (st && n !== st.name) li.appendChild(btn('btn sm', 'Thăm', () => openFarm(n))); else li.appendChild(el('small', 'muted', ' (bạn)'));
+      const li = el('li', '', n); if (st && n !== st.name) li.appendChild(btn('btn sm', T('visit'), () => openFarm(n))); else li.appendChild(el('small', 'muted', ' ' + T('you')));
       ul.appendChild(li);
     }
   }
@@ -295,7 +292,7 @@
     const r = await api('/api/farm/' + encodeURIComponent(name)); if (r.error) return quiet ? undefined : say(r.error);
     if (quiet && visiting !== r.farm.name) return;
     visiting = r.farm.name; visitFarm = { ...r.farm, off: r.farm.serverNow - Date.now() };
-    $('visit-bar').hidden = false; $('visit-label').textContent = `Vườn của ${visiting} · Cấp ${r.farm.level} – chạm cây để tưới giúp 💧`;
+    $('visit-bar').hidden = false; $('visit-label').textContent = T('visit_label', { name: visiting, lv: r.farm.level }); visitFarm.level = r.farm.level;
     renderSeedbar(); syncView(); layout(); if (!quiet) { sfx('tap'); if (F) F.resetView(); }
   }
   function home() { if (!visiting) return; visiting = null; $('visit-bar').hidden = true; apply(st); layout(); }
@@ -306,7 +303,7 @@
   }
   async function loadBoard() {
     const j = await api('/api/leaderboard'); const ol = $('board'); if (!j.top) return; ol.replaceChildren();
-    j.top.slice(0, 10).forEach((p) => { const li = el('li', '', `${p.name} · Cấp ${p.level} · ${p.xp} XP`); if (st && p.name !== st.name) li.appendChild(btn('btn sm', 'Thăm', () => openFarm(p.name))); ol.appendChild(li); });
+    j.top.slice(0, 10).forEach((p) => { const li = el('li', '', T('board_row', { name: p.name, lv: p.level, xp: p.xp })); if (st && p.name !== st.name) li.appendChild(btn('btn sm', T('visit'), () => openFarm(p.name))); ol.appendChild(li); });
   }
 
   $('auth').addEventListener('submit', (e) => { e.preventDefault(); auth('login'); });
@@ -314,7 +311,7 @@
   $('btn-logout').addEventListener('click', () => logout());
   $('btn-home').addEventListener('click', home);
   $('btn-sound').addEventListener('click', () => { muted = !muted; store.set('ln_mute', muted ? '1' : null); paintSound(); sfx('tap'); });
-  $('btn-expand').addEventListener('click', () => act({ type: 'expand' }, () => { sfx('level'); toast('Đã mở thêm 1 ô đất mới! 🌱'); }));
+  $('btn-expand').addEventListener('click', () => act({ type: 'expand' }, () => { sfx('level'); toast(T('expanded')); }));
   $('sheet-close').addEventListener('click', closePanel);
   document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => { sfx('tap'); openPanel(b.dataset.panel); }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel) closePanel(); });
@@ -326,6 +323,17 @@
   setInterval(() => { if (visiting && token && !document.hidden) openFarm(visiting, true); }, 15000);
   setInterval(() => { if (token && panel === 'friends' && !document.hidden) loadBoard(); }, 60000);
   paintSound();
+  if (window.I18N) { document.querySelectorAll('select.lang-sel').forEach((s) => window.I18N.picker(s)); if (F) F.setFormat(fmt); }
+  window.addEventListener('i18n:change', () => { // đổi ngôn ngữ: vẽ lại mọi phần chữ do JS tạo
+    if (F) F.setFormat(fmt);
+    if (use2d) $('loader').textContent = T('no3d');
+    if (!st) return;
+    apply(st); if (village) renderVillage(village); renderOnline(lastOnline); loadBoard();
+    if (panel) $('sheet-title').textContent = T('title_' + panel);
+    if (panel === 'map' && mapC) loadMap(mapC.cx, mapC.cy);
+    if (visiting && visitFarm) { $('visit-label').textContent = T('visit_label', { name: visiting, lv: visitFarm.level }); syncView(); }
+    $('farm2d').replaceChildren(); renderFarm2d(); layout();
+  });
   if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   if (window.Farm3D) attach3d();
   boot();
