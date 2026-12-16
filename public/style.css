@@ -191,3 +191,21 @@ footer{text-align:center;color:var(--soft);padding:1rem 1rem 2rem}.noscript{text
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}html{scroll-behavior:auto}}
 body.portal{overflow:hidden}body.portal .stage{height:100vh;height:100dvh;min-height:0}
+/* ---------- thế giới: bảng tên, biển đất, bong bóng cảm xúc, joystick ---------- */
+.nt,.ls,.bub{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;pointer-events:none}.nt.off,.ls.off,.bub.off{visibility:hidden}
+.nt{font:800 .74rem/1 var(--display);color:#fff;background:#2b1d14b3;padding:.2rem .45rem .14rem;border-radius:999px;text-shadow:0 1px 0 #0006}
+.nt.me{background:var(--green);box-shadow:0 0 0 2px #fff8}
+.ls{font:800 .72rem/1 var(--display);color:var(--ink);background:#f3d08aee;border:1.5px solid var(--wood);padding:.2rem .45rem .12rem;border-radius:6px}
+.ls.mine{background:#fff1b8;border-color:var(--gold-d)}
+.bub{font-size:1.5rem;line-height:1;background:#fff;border-radius:14px;padding:.18rem .32rem;box-shadow:0 3px 8px #0003;animation:bubIn .25s ease-out}
+@keyframes bubIn{from{scale:.3;opacity:0}}
+.joy{position:absolute;left:16px;bottom:calc(150px + var(--sab));width:112px;height:112px;border-radius:50%;background:#ffffff33;border:3px solid #ffffffaa;box-shadow:0 4px 14px #0003,inset 0 0 18px #0002;z-index:7;touch-action:none;backdrop-filter:blur(2px)}
+.joy-knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:var(--cream);border:3px solid var(--wood);box-shadow:0 3px 0 var(--wood-d),0 5px 10px #0004;pointer-events:none;transition:transform .05s}
+@media (hover:hover) and (pointer:fine){.joy{display:none!important}}
+.sheet-open .joy{display:none}
+.emotes{position:absolute;top:calc(60px + var(--sat));right:10px;z-index:9;padding:.6rem .7rem;display:flex;flex-direction:column;gap:.5rem;min-width:240px;max-width:calc(100% - 20px)}
+.emote-row{display:flex;gap:.4rem}.emote-row .btn{flex:1;white-space:nowrap}
+.set{display:flex;align-items:center;gap:.45rem;font:700 .86rem var(--body);cursor:pointer}.set input{width:auto;accent-color:var(--green);transform:scale(1.2)}
+.skip-walk{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(200px + var(--sab));z-index:8;animation:bubIn .2s}
+@media (max-width:760px){.skip-walk{bottom:calc(205px + var(--sab))}.joy{bottom:calc(205px + var(--sab));width:100px;height:100px}}
+@media (max-height:520px) and (orientation:landscape){.joy{bottom:12px;left:12px;width:96px;height:96px}.skip-walk{bottom:80px}}

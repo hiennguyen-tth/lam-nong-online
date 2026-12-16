@@ -35,6 +35,14 @@ module.exports = {
   SILO_BUFF_MULT: 0.8,       // cây gieo trong lúc buff chín nhanh hơn 20%
   SILO_DONATE_XP: 1,         // XP mỗi đơn vị góp
   WORLD_RADIUS_X: 5, WORLD_RADIUS_Y: 4, WORLD_SPACING: 2,
+  // Thế giới 3D: 1 ô bản đồ = 14 đơn vị; nông trại ở toạ độ chẵn → cách nhau 28; quảng trường làng ở ngã tư (14,14)
+  WORLD_UNIT: 14,
+  TILL_MULT: 0.9,            // ô đã cuốc đất: cây chín nhanh hơn 10% (không bắt buộc – client cũ vẫn gieo thẳng được)
+  COOP_WINDOW_MS: 10_000,    // 2 người cùng làm trên 1 nông trại trong 10 giây → "làm chung"
+  COOP_XP: 2, COOP_DAILY_CAP: 20, COOP_PAIR_COOLDOWN_MS: 60_000,
+  AOI_RADIUS: 70,            // chỉ gửi vị trí người chơi trong bán kính này (đơn vị thế giới)
+  AOI_MAX: 30,               // tối đa 30 người gần nhất mỗi lần gửi
+  PRESENCE_STALE_MS: 30_000,
   // level n cần XP tích lũy = 10 * n * (n-1)  → lv2=20, lv3=60, lv5=200, lv8=560
   xpForLevel: (n) => 10 * n * (n - 1),
   // phí mở thêm ô: ô thứ k (k>=START_PLOTS+1) giá 40*(k-START_PLOTS)

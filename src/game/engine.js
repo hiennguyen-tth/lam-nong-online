@@ -18,6 +18,7 @@ function newPlayer(name, now) {
     name, createdAt: now, coins: C.START_COINS, xp: 0,
     seeds: { ...C.START_SEEDS }, produce: {},
     plots, // null = ô trống ; {crop, plantedAt, readyAt, watered, helped}
+    tilled: [], // tilled[i] = true: ô trống đã được cuốc (gieo vào sẽ chín nhanh hơn)
     totalEarned: 0, help: { day: '', n: 0 }, helped: { day: '', n: 0, pairs: [] },
   };
 }
@@ -44,7 +45,18 @@ function plant(p, { plot, crop }, now, growMult = 1) {
   if (levelOf(p.xp) < C.CROPS[crop].level) return err('level_too_low');
   if (!(p.seeds[crop] > 0)) return err('no_seed');
   p.seeds[crop]--;
-  p.plots[plot] = { crop, plantedAt: now, readyAt: now + Math.round(C.CROPS[crop].growMs * growMult), watered: false };
+  const tilled = !!(p.tilled && p.tilled[plot]);
+  p.plots[plot] = { crop, plantedAt: now, readyAt: now + Math.round(C.CROPS[crop].growMs * growMult * (tilled ? C.TILL_MULT : 1)), watered: false };
+  return { ok: true, tilled };
+}
+
+// Cuốc đất: chỉ ô trống chưa cuốc. Không tốn gì; gieo vào ô đã cuốc thì cây chín nhanh hơn 10%.
+function till(p, { plot }) {
+  if (!plotOk(p, plot)) return err('bad_request');
+  if (p.plots[plot]) return err('plot_busy');
+  p.tilled ||= [];
+  if (p.tilled[plot]) return err('already_tilled');
+  p.tilled[plot] = true;
   return { ok: true };
 }
 
@@ -74,24 +86,38 @@ function helpWater(helper, owner, { plot }, now) {
   if (cell.watered) return err('already_watered'); // cờ dùng chung: chủ + mọi người chỉ 1 lần / chu kỳ
   cell.watered = true;
   reduce(cell, now, C.HELP_REDUCE);
+  return { ok: true, rewarded: helpReward(helper, owner, now) };
+}
+
+// Thưởng cho việc giúp (tưới / cuốc / thu hoạch giúp): cặp helper→owner tối đa 1 lần/ngày, có trần, chống nick ảo.
+function helpReward(helper, owner, now) {
   const day = dayKey(now);
   if (helper.help.day !== day) helper.help = { day, n: 0 };
   if (owner.helped.day !== day) owner.helped = { day, n: 0, pairs: [] };
   const pair = helper.name;
-  let rewarded = false;
-  // thưởng chỉ khi: cặp helper→owner chưa thưởng hôm nay, và cả hai chưa chạm trần
   const eligible = now - helper.createdAt >= C.HELP_MIN_AGE_MS && helper.totalEarned >= C.HELP_MIN_EARNED;
-  if (eligible && !owner.helped.pairs.includes(pair) && helper.help.n < C.HELP_DAILY_CAP && owner.helped.n < C.HELP_DAILY_CAP) {
-    owner.helped.pairs.push(pair);
-    owner.helped.n++;
-    owner.xp += C.OWNER_XP;
-    helper.help.n++;
-    helper.coins += C.HELP_COINS;
-    helper.totalEarned += C.HELP_COINS;
-    helper.xp += C.HELP_XP;
-    rewarded = true;
-  }
-  return { ok: true, rewarded };
+  if (!eligible || owner.helped.pairs.includes(pair) || helper.help.n >= C.HELP_DAILY_CAP || owner.helped.n >= C.HELP_DAILY_CAP) return false;
+  owner.helped.pairs.push(pair);
+  owner.helped.n++;
+  owner.xp += C.OWNER_XP;
+  helper.help.n++;
+  helper.coins += C.HELP_COINS;
+  helper.totalEarned += C.HELP_COINS;
+  helper.xp += C.HELP_XP;
+  return true;
+}
+
+function helpTill(helper, owner, b, now) {
+  if (helper.name === owner.name) return err('cannot_help_self');
+  const r = till(owner, b); if (!r.ok) return r;
+  return { ok: true, rewarded: helpReward(helper, owner, now) };
+}
+
+// Thu hoạch giúp: nông sản và XP cây về chủ vườn; người giúp nhận thưởng giúp đỡ.
+function helpHarvest(helper, owner, b, now) {
+  if (helper.name === owner.name) return err('cannot_help_self');
+  const r = harvest(owner, b, now); if (!r.ok) return r;
+  return { ok: true, crop: r.crop, rewarded: helpReward(helper, owner, now) };
 }
 
 function harvest(p, { plot }, now) {
@@ -102,6 +128,7 @@ function harvest(p, { plot }, now) {
   p.produce[cell.crop] = (p.produce[cell.crop] || 0) + 1;
   p.xp += C.CROPS[cell.crop].xp;
   p.plots[plot] = null;
+  if (p.tilled) p.tilled[plot] = false;
   return { ok: true, crop: cell.crop };
 }
 
@@ -143,16 +170,41 @@ function expand(p) {
   return { ok: true };
 }
 
+const plotsView = (p) => p.plots.map((c) => c && { crop: c.crop, readyAt: c.readyAt, plantedAt: c.plantedAt, watered: c.watered });
+
 // Chuẩn hoá dữ liệu gửi xuống client (không lộ hash mật khẩu…)
 function view(p, now) {
   return {
     name: p.name, coins: p.coins, xp: p.xp, level: levelOf(p.xp),
     xpThis: C.xpForLevel(levelOf(p.xp)), xpNext: C.xpForLevel(levelOf(p.xp) + 1),
     seeds: p.seeds, produce: p.produce,
-    plots: p.plots.map((c) => c && { crop: c.crop, readyAt: c.readyAt, plantedAt: c.plantedAt, watered: c.watered }),
+    plots: plotsView(p),
+    tilled: p.plots.map((c, i) => !c && !!(p.tilled && p.tilled[i])),
     nextPlotPrice: p.plots.length < C.MAX_PLOTS ? C.plotPrice(p.plots.length + 1, C.START_PLOTS) : null,
     serverNow: now,
   };
 }
 
-module.exports = { levelOf, newPlayer, buy, plant, water, helpWater, harvest, sell, expand, donate, spiral, view, dayKey };
+// "Làm chung": hai người cùng làm trên một nông trại trong COOP_WINDOW_MS → cả hai +XP (có trần/ngày, mỗi cặp cách nhau ≥ 60 giây).
+// state: { work: Map<owner, Map<name, t>>, pairs: Map<'a|b', t> } (chỉ trong RAM). Trả về tên người cùng làm hoặc null.
+function coopTouch(state, owner, actor, now, players) {
+  let w = state.work.get(owner); if (!w) state.work.set(owner, (w = new Map()));
+  w.set(actor.name, now);
+  for (const [n, t] of w) if (now - t > C.COOP_WINDOW_MS) w.delete(n);
+  for (const [n] of w) {
+    if (n === actor.name) continue;
+    const other = players[n]; if (!other) continue;
+    const key = [actor.name, n].sort().join('|');
+    if (now - (state.pairs.get(key) || -Infinity) < C.COOP_PAIR_COOLDOWN_MS) continue;
+    state.pairs.set(key, now);
+    const xp = {};
+    for (const q of [actor, other]) {
+      const day = dayKey(now); if (!q.coop || q.coop.day !== day) q.coop = { day, n: 0 };
+      if (q.coop.n < C.COOP_DAILY_CAP) { q.coop.n++; q.xp += C.COOP_XP; xp[q.name] = C.COOP_XP; } else xp[q.name] = 0;
+    }
+    return { partner: n, xp };
+  }
+  return null;
+}
+
+module.exports = { levelOf, newPlayer, buy, plant, till, water, helpWater, helpTill, helpHarvest, harvest, sell, expand, donate, spiral, view, plotsView, dayKey, coopTouch };

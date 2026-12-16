@@ -145,6 +145,39 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   const scheduleOnline = () => { if (onlineTimer) return; onlineTimer = setTimeout(() => { onlineTimer = null; broadcast('online', onlineList()); }, 1000); onlineTimer.unref(); };
   const pushState = (p) => push(p.name, 'state', E.view(p, now()));
 
+  // ---- Thế giới chung: vị trí nhân vật (chỉ trong RAM), gửi theo vùng quan tâm (AOI) qua SSE ----
+  const ANIMS = new Set(['idle', 'walk', 'run', 'hoe', 'sow', 'water', 'harvest', 'wave', 'cheer']);
+  const presence = new Map();                    // name -> {x, z, h, a, k, t}
+  const moveBuckets = new Map(); const sentKey = new Map(); let presDirty = new Set(), aoiTick = 0;
+  const coopState = { work: new Map(), pairs: new Map() };
+  const U = C.WORLD_UNIT;
+  const farmCenter = (o) => [o.pos[0] * U, o.pos[1] * U];
+  const homePresence = (name) => { const o = players[name]; const [x, z] = o ? farmCenter(o) : [0, 0]; return { x: x + 4.2, z: z - 1.4, h: 0, a: 'idle', k: 0, t: now() }; };
+  const near = (x, z, r = C.AOI_RADIUS) => { const out = []; for (const [n, q] of presence) { if (!streams.has(n)) continue; const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d <= r * r) out.push([d, n, q]); } return out.sort((a, b) => a[0] - b[0]); };
+  const r2 = (v) => Math.round(v * 100) / 100;
+  function aoiBroadcast() {
+    aoiTick++;
+    if (!streams.size) { presDirty = new Set(); return; }
+    const full = aoiTick % 10 === 0, t = now();
+    for (const name of streams.keys()) {
+      let me = presence.get(name); if (!me) presence.set(name, (me = homePresence(name)));
+      const list = near(me.x, me.z).filter(([, n]) => n !== name).slice(0, C.AOI_MAX);
+      const key = list.map(([, n]) => n).join(',');
+      if (!full && sentKey.has(name) && key === sentKey.get(name) && !list.some(([, n]) => presDirty.has(n))) continue;
+      sentKey.set(name, key);
+      push(name, 'pos', { t, full, p: list.map(([, n, q]) => [n, r2(q.x), r2(q.z), r2(q.h), q.a, q.k]) });
+    }
+    presDirty = new Set();
+    if (aoiTick % 300 === 0) { for (const [k, v] of coopState.pairs) if (t - v > C.COOP_PAIR_COOLDOWN_MS) coopState.pairs.delete(k); for (const [n, q] of presence) if (!streams.has(n) && t - q.t > C.PRESENCE_STALE_MS) presence.delete(n); }
+  }
+  const aoiTimer = setInterval(aoiBroadcast, 200); aoiTimer.unref();
+  // báo cho người đang đứng gần một nông trại rằng ruộng ở đó vừa đổi (chủ vườn đã có 'state' riêng)
+  function pushFarm(o) {
+    const [x, z] = farmCenter(o), t = now(), data = { o: o.name, plots: E.plotsView(o), tilled: o.plots.map((c, i) => !c && !!(o.tilled && o.tilled[i])), serverNow: t };
+    for (const [, n] of near(x, z)) if (n !== o.name) push(n, 'farm', data);
+  }
+  function pushNear(o, event, data) { const [x, z] = farmCenter(o); for (const [, n] of near(x, z)) push(n, event, data); }
+
   const villageView = () => ({ goal: village.goal, points: village.points, round: village.round, buffUntil: village.buffUntil,
     top: Object.entries(village.contrib).sort((a, b) => b[1] - a[1]).slice(0, 5) });
   const buffOn = () => now() < village.buffUntil;
@@ -198,13 +231,15 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     if (p === '/api/world' && m === 'GET') {
       const cl = (v, d) => { if (v == null || v === '') return d; const n = Math.trunc(Number(v)); return Number.isFinite(n) ? Math.max(-1000, Math.min(1000, n)) : d; };
       const cx = cl(url.searchParams.get('cx'), me.pos[0]), cy = cl(url.searchParams.get('cy'), me.pos[1]);
-      const farms = [];
+      const farms = []; const detail = url.searchParams.get('detail') === '1';
       for (let y = cy - C.WORLD_RADIUS_Y; y <= cy + C.WORLD_RADIUS_Y; y++) for (let x = cx - C.WORLD_RADIUS_X; x <= cx + C.WORLD_RADIUS_X; x++) {
         const o = players[posIndex.get(x + ',' + y)]; if (!o) continue;
         const t = now(); let growing = 0, ready = 0; for (const c of o.plots) if (c) (t >= c.readyAt ? ready++ : growing++);
-        farms.push({ name: o.name, x, y, level: E.levelOf(o.xp), online: streams.has(o.name), growing, ready });
+        const f = { name: o.name, x, y, level: E.levelOf(o.xp), online: streams.has(o.name), growing, ready };
+        if (detail && Math.abs(x - cx) <= 2 && Math.abs(y - cy) <= 2) { f.plots = E.plotsView(o); f.tilled = o.plots.map((c, i) => !c && !!(o.tilled && o.tilled[i])); }
+        farms.push(f);
       }
-      return send(res, 200, { cx, cy, rx: C.WORLD_RADIUS_X, ry: C.WORLD_RADIUS_Y, me: me.pos, farms, total: Object.keys(players).length, online: streams.size });
+      return send(res, 200, { cx, cy, rx: C.WORLD_RADIUS_X, ry: C.WORLD_RADIUS_Y, me: me.pos, farms, total: Object.keys(players).length, online: streams.size, unit: U, square: [1, 1], serverNow: now() });
     }
     if (p === '/api/logout' && m === 'POST') {
       const h = A.sha(req.headers.authorization.slice(7));
@@ -224,7 +259,18 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
       const n = byLower.get(decodeURIComponent(p.slice(10)).toLowerCase()); const o = n && players[n];
       if (!o) return send(res, 404, { error: 'no_such_player' });
       const v = E.view(o, now());
-      return send(res, 200, { farm: { name: v.name, level: v.level, plots: v.plots, serverNow: v.serverNow } });
+      return send(res, 200, { farm: { name: v.name, level: v.level, plots: v.plots, tilled: v.tilled, serverNow: v.serverNow, x: o.pos[0], y: o.pos[1] } });
+    }
+    if (p === '/api/move' && m === 'POST') {
+      let bk = moveBuckets.get(me.name); if (!bk) moveBuckets.set(me.name, (bk = new A.Bucket(10, 20)));
+      if (!bk.take()) return send(res, 429, { error: 'rate_limited' });
+      const b = await readJson(req);
+      const num = (v, lim) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim;
+      if (!num(b.x, 50000) || !num(b.z, 50000) || (b.h != null && !num(b.h, 100)) || (b.a != null && !ANIMS.has(b.a)) || (b.k != null && !(Number.isSafeInteger(b.k) && b.k >= 0))) return send(res, 400, { error: 'bad_request' });
+      const q = presence.get(me.name) || homePresence(me.name);
+      Object.assign(q, { x: b.x, z: b.z, h: b.h ?? q.h, a: b.a || 'idle', k: b.k ?? q.k, t: now() });
+      presence.set(me.name, q); presDirty.add(me.name);
+      return send(res, 200, { ok: true });
     }
     if (p === '/api/action' && m === 'POST') {
       let bk = buckets.get(me.name); if (!bk) buckets.set(me.name, (bk = new A.Bucket(8, 16)));
@@ -237,7 +283,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
 
   // Một hành động chạy đồng bộ hoàn toàn: kiểm tra + ghi không bị xen kẽ.
   function act(me, b) {
-    const t = now(); let r;
+    const t = now(); let r, owner = null;
     switch (b.type) {
       case 'buy': r = E.buy(me, b); break;
       case 'plant': r = E.plant(me, b, t, buffOn() ? C.SILO_BUFF_MULT : 1); break;
@@ -245,12 +291,18 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
       case 'harvest': r = E.harvest(me, b, t); break;
       case 'sell': r = E.sell(me, b); break;
       case 'expand': r = E.expand(me); break;
-      case 'helpWater': {
+      case 'till': r = E.till(me, b); break;
+      case 'helpWater': case 'helpTill': case 'helpHarvest': {
         const n = typeof b.user === 'string' ? byLower.get(b.user.toLowerCase()) : null;
         const o = n && players[n];
         if (!o) return { error: 'no_such_player' };
-        r = E.helpWater(me, o, b, t);
-        if (r.ok) { dirty.add(o.name); pushState(o); push(o.name, 'event', { msg: `${me.name} vừa tưới giúp bạn 💧`, code: 'helped_you', name: me.name }); }
+        r = E[b.type](me, o, b, t);
+        if (r.ok) {
+          owner = o; dirty.add(o.name); pushState(o);
+          const code = { helpWater: 'helped_you', helpTill: 'helped_till', helpHarvest: 'helped_harvest' }[b.type];
+          const msg = { helpWater: `${me.name} vừa tưới giúp bạn 💧`, helpTill: `${me.name} vừa cuốc đất giúp bạn`, helpHarvest: `${me.name} vừa thu hoạch giúp bạn` }[b.type];
+          push(o.name, 'event', { msg, code, name: me.name, crop: r.crop });
+        }
         break;
       }
       case 'donate': {
@@ -278,6 +330,18 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
       }
       default: return { error: 'bad_request' };
     }
+    if (r.ok && ['plant', 'till', 'water', 'harvest'].includes(b.type)) owner = me;
+    if (r.ok && owner) { // ruộng thay đổi: báo người xung quanh + kiểm tra "làm chung"
+      pushFarm(owner);
+      const co = E.coopTouch(coopState, owner.name, me, t, players);
+      if (co) {
+        const other = players[co.partner]; dirty.add(other.name); pushState(other);
+        r.coop = { with: co.partner, xp: co.xp[me.name] };
+        const ev = { a: me.name, b: co.partner, farm: owner.name, xp: co.xp };
+        pushNear(owner, 'coop', ev);
+        for (const n of [me.name, co.partner]) { const q = presence.get(n); if (!q || (q.x - farmCenter(owner)[0]) ** 2 + (q.z - farmCenter(owner)[1]) ** 2 > C.AOI_RADIUS ** 2) push(n, 'coop', ev); }
+      }
+    }
     if (r.ok) { dirty.add(me.name); pushState(me); }
     return r.ok ? { ok: true, ...r, state: E.view(me, t) } : r;
   }
@@ -292,6 +356,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     streamLimit.set(ip, (streamLimit.get(ip) || 0) + 1);
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no', ...SEC, ...CORS });
     res.write('retry: 3000\n\n');
+    if (!presence.has(tk.name)) { presence.set(tk.name, homePresence(tk.name)); presDirty.add(tk.name); }
     const first = !streams.has(tk.name);
     if (first) streams.set(tk.name, new Set());
     streams.get(tk.name).add(res);
@@ -301,7 +366,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     const hb = setInterval(() => res.write(': hb\n\n'), 25_000);
     req.on('close', () => {
       clearInterval(hb); { const c = (streamLimit.get(ip) || 1) - 1; if (c > 0) streamLimit.set(ip, c); else streamLimit.delete(ip); }
-      const s = streams.get(tk.name); if (s) { s.delete(res); if (!s.size) { streams.delete(tk.name); scheduleOnline(); } }
+      const s = streams.get(tk.name); if (s) { s.delete(res); if (!s.size) { streams.delete(tk.name); sentKey.delete(tk.name); scheduleOnline(); } }
     });
   }
 
@@ -361,7 +426,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     saving = false;
   }
   const timer = setInterval(flush, 5000); timer.unref();
-  async function close() { clearInterval(timer); for (const s of streams.values()) for (const r of s) r.end(); await new Promise((r) => server.close(r)); saving = false; await flush(); }
-  return { server, flush, close, players, village };
+  async function close() { clearInterval(timer); clearInterval(aoiTimer); for (const s of streams.values()) for (const r of s) r.end(); await new Promise((r) => server.close(r)); saving = false; await flush(); }
+  return { server, flush, close, players, village, presence };
 }
 module.exports = { createApp, buildSecurityHeaders, localize };

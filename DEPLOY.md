@@ -18,6 +18,19 @@ Game không có thư viện ngoài và **không cần Docker**: Render chạy th
 - Máy không có WebGL sẽ tự dùng lưới 2D. Gỡ lỗi/chụp ảnh: mở `/?noloop=1` rồi gọi `window.__renderOnce(t)` để vẽ từng khung hình.
 - Nâng cấp Three.js: `npm pack three@<phiên bản>` ở thư mục tạm, chép `build/three.module.min.js` vào `public/vendor/` với tên có số phiên bản, sửa đường dẫn trong `farm3d.js`, `index.html` (modulepreload) và `test/static.test.js`.
 
+## Thế giới chung: nhân vật, đi lại, làm chung
+- Mỗi người chơi là một nông dân 3D (màu áo/mũ/quần suy ra từ tên). Bản đồ làng là một thế giới liền: nông trại ở toạ độ bản đồ chẵn, 1 ô = 14 đơn vị (`WORLD_UNIT`), quảng trường làng (quầy hạt giống, kho thóc, giếng, ao) ở ngã tư (14,14). Đi bộ sang đất người khác = đang thăm vườn họ.
+- Điều khiển: joystick (điện thoại), WASD/mũi tên (Shift = chạy), chạm/bấm xuống đất để đi tới; kéo để xoay camera, chụm/lăn chuột để thu phóng. Chạm ô ruộng: nhân vật đi tới rồi **cuốc → gieo / tưới / thu hoạch**; lệnh gửi lên máy chủ đúng lúc hoạt cảnh "chạm".
+- Cửa hàng / Kho / Kho làng: nhân vật đi bộ tới (nút "⏩ Bỏ qua", bấm đúp nút để đi ngay, hoặc tắt "Đi bộ tới cửa hàng & kho" trong menu 😊).
+- **API mới (chỉ thêm, không đổi cái cũ):**
+  - `POST /api/move {x, z, h, a, k}` – vị trí/hướng/hoạt cảnh (`idle|walk|run|hoe|sow|water|harvest|wave|cheer`), `k` tăng mỗi lần bắt đầu hoạt cảnh mới. Giới hạn 10/giây. Client gửi tối đa ~6/giây.
+  - SSE `pos` `{t, full, p: [[name, x, z, h, a, k], …]}` mỗi 200 ms khi có thay đổi (đầy đủ mỗi 2 giây): chỉ người trong bán kính 70 đơn vị, tối đa 30 người gần nhất; người offline/không động >30 giây bị bỏ.
+  - SSE `farm` `{o, plots, tilled, serverNow}` gửi cho người đứng gần khi ruộng ai đó thay đổi; SSE `coop` `{a, b, farm, xp}`.
+  - Hành động mới: `till` (cuốc ô trống – gieo vào ô đã cuốc chín nhanh hơn 10%; không bắt buộc, client cũ vẫn gieo thẳng), `helpTill`, `helpHarvest` (nông sản về chủ vườn). Ba kiểu giúp dùng chung luật thưởng của tưới giúp.
+  - "Làm chung": 2 người cùng làm trên một nông trại trong 10 giây → mỗi người +2 XP (mỗi cặp cách nhau ≥60 giây, tối đa 20 lần/ngày).
+  - `/api/world?detail=1` có thêm ruộng của các nông trại trong ±2 ô quanh tâm; `/api/farm/:name` có thêm `tilled`, `x`, `y`; `state` có thêm `tilled`.
+- Hiệu năng: mọi nhân vật vẽ chung bằng instancing (~10 lệnh vẽ dù 30 người), cây trồng của mọi nông trại dùng chung InstancedMesh theo loại/giai đoạn, chỉ vẽ nông trại trong ~60 đơn vị.
+
 ## Đa ngôn ngữ (12 ngôn ngữ)
 - Tên quốc tế: **Farm Village Online**; giao diện tiếng Việt vẫn hiện "Làng Nông Online". Ngôn ngữ: en (mặc định), vi, es, pt-BR, id, fr, de, ru, ja, ko, zh-CN, th.
 - Từ điển: `public/i18n/<mã>.json` (`en.json` là danh sách khóa gốc; test bắt buộc mọi file có đủ khóa và đúng tham số `{...}`). Thêm ngôn ngữ: tạo file mới, thêm vào `LANGS` trong `public/i18n.js`, thêm `hreflang` trong `index.html` và `sitemap.xml`.

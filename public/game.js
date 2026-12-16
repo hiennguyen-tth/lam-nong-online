@@ -55,9 +55,10 @@
     F = window.Farm3D; if (!F) return fallback2d();
     if (F.setFormat) F.setFormat(fmt);
     use2d = false; document.body.classList.add('has3d'); document.body.classList.remove('no3d'); $('loader').hidden = true;
-    F.onTile = (i) => clickPlot(i);
-    F.onProp = (name) => { sfx('tap'); openPanel({ barn: 'barn', silo: 'village', shop: 'shop', expand: 'shop' }[name]); if (name === 'expand') $('btn-expand').focus(); };
-    F.setMode(st ? 'game' : 'title'); syncView(); layout();
+    F.onTapPlot = (owner, i) => worldPlot(owner, i);
+    F.onTapProp = (name, owner) => { sfx('tap'); if (name === 'barn' && owner && owner !== (st && st.name)) return; goPanel({ barn: 'barn', silo: 'village', shop: 'shop', expand: 'shop' }[name]).then(() => { if (name === 'expand') $('btn-expand').focus(); }); };
+    F.onMove = sendMove; F.onLot = onLot; F.onCancel = () => { nextJob = null; showSkip(false); };
+    F.setMode(st ? 'game' : 'title'); if (st) { F.setMe(st.name); loadWorld(true); } syncView(); layout();
   }
   function fallback2d() {
     if (F) return; use2d = true; document.body.classList.add('no3d'); const l = $('loader'); l.hidden = !!st;
@@ -70,9 +71,8 @@
     if (!st) return;
     renderFarm2d();
     if (!F) return;
-    if (visiting) F.setFarm({ plots: visitFarm.plots, off: visitFarm.off, view: 'visit', owner: visiting, canExpand: false });
-    else F.setFarm({ plots: st.plots, off: offset, view: 'own', owner: st.name, canExpand: st.nextPlotPrice != null });
-    F.setLabels({ barn: T('lbl_barn'), silo: T('lbl_silo'), shop: T('lbl_shop'), expand: st.nextPlotPrice != null ? T('lbl_expand', { p: st.nextPlotPrice }) : '' });
+    F.setFarm(st.name, { plots: st.plots, tilled: st.tilled || [], off: offset, canExpand: st.nextPlotPrice != null, level: st.level });
+    F.setLabels({ barn: T('lbl_barn'), silo: T('lbl_silo'), shop: T('lbl_shop'), expand: st.nextPlotPrice != null ? T('lbl_expand', { p: st.nextPlotPrice }) : '', signMine: T('lot_mine') });
   }
   function layout() { // báo cho cảnh 3D biết vùng nào bị giao diện che
     if (!F) return; const stage = $('stage'), W = stage.clientWidth, H = stage.clientHeight; let t = 0, r = 0, b = 0;
@@ -109,8 +109,8 @@
     if (me.error) return;
     $('landing').hidden = true; $('game').hidden = false; document.body.classList.replace('is-title', 'is-game'); $('loader').hidden = true;
     lastLevel = me.state.level; st = me.state;
-    if (F) F.setMode('game');
-    apply(me.state); renderVillage(me.village); renderOnline(me.online); $('chatlog').textContent = ''; me.chat.forEach((m) => addChat(m, true)); unread = 0; paintBadges();
+    if (F) { F.setMe(st.name); F.setMode('game'); }
+    apply(me.state); if (F) loadWorld(true); renderVillage(me.village); renderOnline(me.online); $('chatlog').textContent = ''; me.chat.forEach((m) => addChat(m, true)); unread = 0; paintBadges();
     connect(); loadBoard(); layout(); window.scrollTo(0, 0); if (PA) PA.gameplayStart();
   }
   async function connect() {
@@ -122,15 +122,18 @@
     es.addEventListener('village', (e) => renderVillage(JSON.parse(e.data)));
     es.addEventListener('online', (e) => renderOnline(JSON.parse(e.data)));
     es.addEventListener('chat', (e) => addChat(JSON.parse(e.data)));
-    es.addEventListener('event', (e) => { const d = JSON.parse(e.data); toast(d.code === 'helped_you' ? T('ev_helped', { name: d.name }) : d.code === 'silo_full' ? T('ev_silo') : d.msg); });
+    es.addEventListener('event', (e) => { const d = JSON.parse(e.data); const m = { helped_you: () => T('ev_helped', { name: d.name }), helped_till: () => T('ev_helped_till', { name: d.name }), helped_harvest: () => T('ev_helped_harvest', { name: d.name, crop: cropName(d.crop) }), silo_full: () => T('ev_silo') }[d.code]; toast(m ? m() : d.msg); });
+    es.addEventListener('pos', (e) => { if (F) { const d = JSON.parse(e.data); F.setRemote(d.p, d.full); } });
+    es.addEventListener('farm', (e) => { const d = JSON.parse(e.data); const f = worldFarms.get(d.o) || {}; Object.assign(f, { plots: d.plots, tilled: d.tilled, off: d.serverNow - Date.now() }); worldFarms.set(d.o, f); if (F) F.setFarm(d.o, f); if (visiting === d.o && visitFarm) Object.assign(visitFarm, f); });
+    es.addEventListener('coop', (e) => { const d = JSON.parse(e.data); if (F) F.coop(d.a, d.b); if (st && (d.a === st.name || d.b === st.name)) { const other = d.a === st.name ? d.b : d.a, xp = d.xp ? d.xp[st.name] : 0; toast(xp ? T('coop_toast', { name: other, xp }) : T('coop_toast0', { name: other })); sfx('level'); } });
     es.onerror = () => { es.close(); if (!token) return; toast(T('reconnect'), true); setTimeout(connect, retry); retry = Math.min(retry * 2, 30000); };
   }
   function logout(silent) {
     if (!silent && token) api('/api/logout', {});
     if (PA) PA.gameplayStop();
-    token = null; store.set('ln_token', null); if (es) es.close(); st = null; visiting = null; sel = null; closePanel();
+    token = null; store.set('ln_token', null); if (es) es.close(); st = null; visiting = null; sel = null; closePanel(); worldFarms.clear(); worldCenter = null; showSkip(false);
     $('visit-bar').hidden = true; $('game').hidden = true; $('landing').hidden = false; $('farm2d').hidden = true; document.body.classList.replace('is-game', 'is-title');
-    if (F) { F.setMode('title'); F.demo(); layout(); } else if (use2d) $('loader').hidden = false;
+    if (F) { F.setMode('title'); layout(); } else if (use2d) $('loader').hidden = false;
   }
 
   // ----- Trạng thái người chơi -----
@@ -146,14 +149,14 @@
     if (!sel || !(s.seeds[sel] > 0)) sel = Object.keys(cfg.crops).find((k) => s.seeds[k] > 0) || null;
     renderSeedbar(); renderBarn(); renderShop(); renderGive(); paintBadges();
     const b = $('btn-expand'); b.hidden = s.nextPlotPrice == null; b.disabled = s.coins < s.nextPlotPrice; b.textContent = T('expand', { p: s.nextPlotPrice });
-    if (!visiting) syncView();
+    if (!visiting || F) syncView();
   }
   function paintBadges() {
     const n = st ? Object.values(st.produce).reduce((a, x) => a + (x || 0), 0) : 0;
     const bb = $('badge-barn'); bb.hidden = !n; bb.textContent = n > 99 ? '99+' : n;
     const bc = $('badge-chat'); bc.hidden = !unread; bc.textContent = unread > 9 ? '9+' : unread;
   }
-  const plotsNow = () => (visiting ? visitFarm.plots : st.plots);
+  const plotsNow = () => (visiting && !F && visitFarm ? visitFarm.plots : st.plots);
   function renderFarm2d() { // lưới 2D: dùng khi không có WebGL, đồng thời là bản dễ tiếp cận cho bàn phím / trình đọc màn hình
     const f = $('farm2d'); if (!st) { f.hidden = true; return; }
     const plots = plotsNow(); f.hidden = false; f.classList.toggle('sr-only', !use2d);
@@ -163,7 +166,7 @@
   }
   function tick() {
     if (!st) return;
-    const plots = plotsNow(), t = Date.now() + (visiting ? visitFarm.off : offset), kids = $('farm2d').children;
+    const plots = plotsNow(), t = Date.now() + (visiting && !F && visitFarm ? visitFarm.off : offset), kids = $('farm2d').children;
     for (let i = 0; i < kids.length; i++) {
       const b = kids[i], c = plots[i];
       if (!c) { if (b.dataset.k !== 'e') { b.dataset.k = 'e'; b.className = 'plot'; b.textContent = '＋'; b.setAttribute('aria-label', T('plot_empty', { n: i + 1 })); } continue; }
@@ -175,10 +178,11 @@
     }
     const hint = $('hint');
     if (visiting) hint.hidden = true;
-    else { hint.hidden = st.level >= 4; hint.textContent = sel || st.plots.some(Boolean) ? T('hint') : T('hint_noseed'); }
+    else { hint.hidden = st.level >= 4 && moved; hint.textContent = !sel && !st.plots.some(Boolean) ? T('hint_noseed') : F && !moved ? T('hint_move') : T('hint'); }
   }
   async function clickPlot(i) {
     if (!st) return;
+    if (F) return worldPlot(st.name, i);
     if (visiting) {
       const who = visiting, r = await api('/api/action', { type: 'helpWater', user: who, plot: i });
       if (r.error) { if (F) F.fx('deny', i); return say(r.error); }
@@ -253,6 +257,134 @@
     if (!d.children.length) d.appendChild(el('p', 'empty', T('silo_give_none')));
   }
 
+  // ----- Thế giới 3D: nhân vật đi lại, làm ruộng bằng hoạt cảnh, thăm đất hàng xóm -----
+  const worldFarms = new Map();       // owner -> {x, y, plots, tilled, off, level} của các nông trại gần đây
+  let worldCenter = null, working = false, nextJob = null, skipTo = null, walkOn = store.get('ln_walk') !== '0', moved = store.get('ln_moved') === '1';
+  const UNIT = 14;
+  async function loadWorld(spawn, cx, cy) {
+    if (!F || !st) return;
+    let q = '';
+    if (cx != null) q = `&cx=${cx}&cy=${cy}`;
+    else if (!spawn) { const p = F.pos; q = `&cx=${Math.round(p.x / UNIT / 2) * 2}&cy=${Math.round(p.z / UNIT / 2) * 2}`; }
+    const w = await api('/api/world?detail=1' + q); if (w.error || !st) return;
+    worldCenter = [w.cx, w.cy]; const off = w.serverNow - Date.now();
+    for (const f of w.farms) { if (f.name === st.name) continue; const o = worldFarms.get(f.name) || {}; Object.assign(o, { x: f.x, y: f.y, level: f.level }); if (f.plots) Object.assign(o, { plots: f.plots, tilled: f.tilled, off }); worldFarms.set(f.name, o); }
+    const mine = w.farms.find((f) => f.name === st.name);
+    F.setWorld(w.farms.map((f) => (f.name === st.name ? { name: f.name, x: f.x, y: f.y, level: f.level, plots: st.plots, tilled: st.tilled || [] } : { name: f.name, x: f.x, y: f.y, level: f.level, plots: f.plots, tilled: f.tilled })), off);
+    if (mine) syncView();
+    if (spawn && mine) { const s = F.propStand('home', st.name); if (s) F.teleport(s.x, s.z + 0.6, 0); }
+  }
+  function checkWorld() { if (!worldCenter) return; const p = F.pos, mx = Math.round(p.x / UNIT / 2) * 2, my = Math.round(p.z / UNIT / 2) * 2; if (Math.abs(mx - worldCenter[0]) >= 2 || Math.abs(my - worldCenter[1]) >= 2) loadWorld(false); }
+  async function refreshFarm(name) {
+    const r = await api('/api/farm/' + encodeURIComponent(name)); if (r.error || !r.farm) return;
+    const f = worldFarms.get(name) || {}; Object.assign(f, { plots: r.farm.plots, tilled: r.farm.tilled || [], off: r.farm.serverNow - Date.now(), level: r.farm.level, x: r.farm.x, y: r.farm.y }); worldFarms.set(name, f);
+    if (F) F.setFarm(name, f); return f;
+  }
+  // gửi vị trí: tối đa ~6 lần/giây, hành động (đổi hoạt cảnh) gửi ngay
+  let moveQ = null, moveT = 0, moveTimer = null;
+  function sendMove(m) {
+    if (!token || !st) return;
+    if (!moved && (m.a === 'walk' || m.a === 'run')) { moved = true; store.set('ln_moved', '1'); tick(); }
+    moveQ = m; const urgent = m.urgent; delete m.urgent;
+    if (urgent && moveTimer) { clearTimeout(moveTimer); moveTimer = null; }
+    if (!moveTimer) moveTimer = setTimeout(flushMove, urgent ? 0 : Math.max(0, 160 - (Date.now() - moveT)));
+  }
+  function flushMove() { moveTimer = null; if (!moveQ || !token) return; const b = moveQ; moveQ = null; moveT = Date.now(); fetch(API + '/api/move', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(b), keepalive: true }).catch(() => {}); }
+  function onLot(lot) {
+    if (!st) return;
+    const other = lot && lot !== 'square' && lot !== st.name ? lot : null;
+    if (other === visiting) return;
+    visiting = other;
+    if (other) { const f = worldFarms.get(other) || {}; visitFarm = f; $('visit-bar').hidden = false; $('visit-label').textContent = T('visit_label', { name: other, lv: f.level || 1 }); if (!f.plots) refreshFarm(other); }
+    else { visitFarm = null; $('visit-bar').hidden = true; }
+    renderSeedbar(); tick(); layout();
+  }
+  function showSkip(on) { $('btn-skip').hidden = !on; if (!on) skipTo = null; }
+  async function walkProp(prop, owner, dbl) {
+    if (!F || use2d) return true;
+    const s = F.propStand(prop, owner); if (!s) return true;
+    if (F.near(s.x, s.z, 1.3)) return true;
+    if (dbl || !walkOn) { F.teleport(s.x, s.z, s.face); return true; }
+    skipTo = s; showSkip(true);
+    const ok = await F.walkToProp(prop, owner, {}); showSkip(false);
+    return ok;
+  }
+  const WALK_PANELS = { shop: 'shop', barn: 'barn', village: 'silo' };
+  async function goPanel(name, dbl) {
+    if (!st) return;
+    if (!F || use2d || !WALK_PANELS[name] || panel === name) return openPanel(name);
+    if (panel) closePanel();
+    if (await walkProp(WALK_PANELS[name], st.name, dbl)) openPanel(name);
+  }
+  async function goHome() {
+    if (!F || !st) return; closePanel();
+    const s = F.propStand('home', st.name); if (!s) return;
+    if (Math.hypot(F.pos.x - s.x, F.pos.z - s.z) > 45) { F.teleport(s.x, s.z, s.face); return; }
+    await walkProp('home', st.name, false);
+  }
+  async function travelTo(name) {
+    if (!F || !st) return; if (name === st.name) return goHome();
+    const f = await refreshFarm(name); if (!f) return say('no_such_player');
+    if (!F.hasLot(name)) await loadWorld(false, f.x, f.y);
+    const s = F.propStand('gate', name); if (!s) return;
+    if ($('sheet').offsetWidth > $('stage').clientWidth * 0.7) closePanel();
+    if (Math.hypot(F.pos.x - s.x, F.pos.z - s.z) > 45 || !walkOn) { F.teleport(s.x, s.z, s.face); return; }
+    skipTo = s; showSkip(true); await F.walkTo(s.x, s.z, { face: s.face, run: true }); showSkip(false);
+  }
+  const ANIM = { till: 'hoe', helpTill: 'hoe', plant: 'sow', water: 'water', helpWater: 'water', harvest: 'harvest', helpHarvest: 'harvest' };
+  async function worldPlot(owner, i) {
+    if (!st) return;
+    if (working) { nextJob = [owner, i]; return; }
+    working = true;
+    try { await doPlot(owner, i); } catch (e) { console.warn(e); } finally { working = false; }
+    if (nextJob) { const j = nextJob; nextJob = null; worldPlot(j[0], j[1]); }
+  }
+  async function doPlot(owner, i) {
+    const mine = owner === st.name, f = mine ? { plots: st.plots, tilled: st.tilled || [], off: offset } : worldFarms.get(owner);
+    if (!f || !f.plots) { if (!mine) await refreshFarm(owner); return; }
+    const c = f.plots[i], t = Date.now() + (f.off || 0); let steps;
+    const deny = (code) => { F.fx('deny', owner, i); sfx('err'); if (code) say(code); };
+    if (mine) {
+      if (!c) { if (!sel && f.tilled[i]) { toast(T('need_seed'), true); return goPanel('shop'); } steps = f.tilled[i] ? ['plant'] : sel ? ['till', 'plant'] : ['till']; }
+      else if (t >= c.readyAt) steps = ['harvest'];
+      else if (c.watered) return deny('already_watered');
+      else steps = ['water'];
+    } else {
+      if (!c) { if (f.tilled[i]) { deny(); return toast(T('cant_plant_friend'), true); } steps = ['helpTill']; }
+      else if (t >= c.readyAt) steps = ['helpHarvest'];
+      else if (c.watered) return deny('already_watered');
+      else steps = ['helpWater'];
+    }
+    if (!(await F.walkToPlot(owner, i, { skip: !walkOn }))) return;
+    for (const step of steps) {
+      const a = F.act(ANIM[step]); await a.hit;
+      const body = { type: step, plot: i }; if (step === 'plant') body.crop = sel; if (step.startsWith('help')) body.user = owner;
+      const crop = (mine ? st.plots[i] : f.plots[i]) && (mine ? st.plots[i] : f.plots[i]).crop;
+      const r = await api('/api/action', body);
+      if (r.error) { deny(r.error); await a.done; return; }
+      feedback(step, owner, i, crop, r);
+      if (!mine) { // cập nhật ngay ruộng nhà bạn, rồi hỏi lại máy chủ cho chắc
+        if (step === 'helpTill') f.tilled[i] = true; else if (step === 'helpHarvest') { f.plots[i] = null; f.tilled[i] = false; } else if (step === 'helpWater' && f.plots[i]) f.plots[i] = { ...f.plots[i], watered: true };
+        F.setFarm(owner, f); refreshFarm(owner);
+      }
+      if (r.state) apply(r.state);
+      await a.done;
+    }
+  }
+  function feedback(step, owner, i, crop, r) {
+    const cr = crop && cfg.crops[crop];
+    switch (step) {
+      case 'till': sfx('plant'); F.fx('till', owner, i); F.floatText(owner, i, T('fx_till'), 'gold'); break;
+      case 'plant': sfx('plant'); F.fx('plant', owner, i); break;
+      case 'water': sfx('water'); F.fx('water', owner, i); F.floatText(owner, i, T('fx_water'), 'blue'); break;
+      case 'harvest': sfx('harvest'); F.fx('harvest', owner, i, crop); if (cr) F.floatText(owner, i, T('fx_harvest', { e: cr.emoji, xp: cr.xp }), 'gold'); break;
+      case 'helpWater': sfx('water'); F.fx('water', owner, i); F.floatText(owner, i, r.rewarded ? '💧 +1🪙 +1 XP' : T('fx_helped')); toast(T(r.rewarded ? 'helped_reward' : 'helped')); break;
+      case 'helpTill': sfx('plant'); F.fx('till', owner, i); F.floatText(owner, i, r.rewarded ? '⛏️ +1🪙 +1 XP' : T('fx_helped')); toast(T('help_till_done') + (r.rewarded ? ' +1🪙 +1 XP' : '')); break;
+      case 'helpHarvest': sfx('harvest'); F.fx('harvest', owner, i, crop); F.floatText(owner, i, r.rewarded ? '🧺 +1🪙 +1 XP' : T('fx_helped'), 'gold'); toast(T('help_harvest_done') + (r.rewarded ? ' +1🪙 +1 XP' : '')); break;
+      default: break;
+    }
+  }
+
   // ----- Bảng trượt (cửa hàng, kho, làng, bản đồ, bạn bè, chat) -----
   function openPanel(name) {
     if (!st || !PANELS.includes(name)) return;
@@ -280,7 +412,7 @@
         t.setAttribute('aria-label', t.title);
         if (f.online) t.appendChild(el('span', 'dot')); if (f.ready) t.appendChild(el('span', 'rd', '🌟' + f.ready));
         t.appendChild(el('span', 'nm', f.name));
-        t.addEventListener('click', () => { if (f.name === st.name) home(); else openFarm(f.name); if ($('sheet').offsetWidth > $('stage').clientWidth * 0.7) closePanel(); });
+        t.addEventListener('click', () => { if ($('sheet').offsetWidth > $('stage').clientWidth * 0.7) closePanel(); if (f.name === st.name) home(); else openFarm(f.name); });
       } else {
         const h = hash(x, y) % 100; const road = (x % 2 !== 0) || (y % 2 !== 0);
         if (road) { t.classList.add('road'); t.textContent = h < 6 ? '🌳' : ''; } else { if (h < 12) t.classList.add('water'); t.textContent = h < 12 ? '🌊' : h < 30 ? '🌲' : h < 38 ? '🌼' : ''; }
@@ -299,13 +431,17 @@
     }
   }
   async function openFarm(name, quiet) {
+    if (F && !quiet) return travelTo(name);
     const r = await api('/api/farm/' + encodeURIComponent(name)); if (r.error) return quiet ? undefined : say(r.error);
     if (quiet && visiting !== r.farm.name) return;
     visiting = r.farm.name; visitFarm = { ...r.farm, off: r.farm.serverNow - Date.now() };
     $('visit-bar').hidden = false; $('visit-label').textContent = T('visit_label', { name: visiting, lv: r.farm.level }); visitFarm.level = r.farm.level;
     renderSeedbar(); syncView(); layout(); if (!quiet) { sfx('tap'); if (F) F.resetView(); }
   }
-  function home() { if (!visiting) return; visiting = null; $('visit-bar').hidden = true; apply(st); layout(); adBreak('return_home'); }
+  function home() {
+    if (F) { goHome(); adBreak('return_home'); return; }
+    if (!visiting) return; visiting = null; $('visit-bar').hidden = true; apply(st); layout(); adBreak('return_home');
+  }
   function addChat(m, old) {
     const log = $('chatlog'), line = el('div'); line.appendChild(el('b', '', m.from + ': ')); line.appendChild(document.createTextNode(m.text));
     log.appendChild(line); while (log.children.length > 80) log.removeChild(log.firstChild); log.scrollTop = log.scrollHeight;
@@ -323,14 +459,21 @@
   $('btn-sound').addEventListener('click', () => { muted = !muted; store.set('ln_mute', muted ? '1' : null); paintSound(); sfx('tap'); });
   $('btn-expand').addEventListener('click', () => act({ type: 'expand' }, () => { sfx('level'); toast(T('expanded')); }));
   $('sheet-close').addEventListener('click', closePanel);
-  document.querySelectorAll('#nav button').forEach((b) => b.addEventListener('click', () => { sfx('tap'); openPanel(b.dataset.panel); }));
+  document.querySelectorAll('#nav button').forEach((b) => { let lastTap = 0; b.addEventListener('click', () => { sfx('tap'); const now = Date.now(), dbl = now - lastTap < 400; lastTap = now; goPanel(b.dataset.panel, dbl); }); });
+  $('btn-skip').addEventListener('click', () => { if (skipTo) { const s = skipTo; skipTo = null; F.teleport(s.x, s.z, s.face); } });
+  $('btn-emote').addEventListener('click', (e) => { e.stopPropagation(); $('emotes').hidden = !$('emotes').hidden; });
+  document.addEventListener('click', (e) => { if (!$('emotes').hidden && !e.target.closest('#emotes')) $('emotes').hidden = true; });
+  document.querySelectorAll('#emotes [data-emote]').forEach((b) => b.addEventListener('click', () => { if (F && st) { F.emote(null, b.dataset.emote); sfx('tap'); } $('emotes').hidden = true; }));
+  $('set-walk').checked = walkOn; $('set-walk').addEventListener('change', (e) => { walkOn = e.target.checked; store.set('ln_walk', walkOn ? null : '0'); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel) closePanel(); });
   $('chatform').addEventListener('submit', async (e) => { e.preventDefault(); const v = $('chatin').value; if (!v.trim()) return; const r = await api('/api/action', { type: 'chat', text: v }); if (r.error) say(r.error); else $('chatin').value = ''; });
   $('m-up').addEventListener('click', () => pan(0, -1)); $('m-down').addEventListener('click', () => pan(0, 1));
   $('m-left').addEventListener('click', () => pan(-1, 0)); $('m-right').addEventListener('click', () => pan(1, 0)); $('m-me').addEventListener('click', () => loadMap());
   setInterval(updateBuff, 1000); setInterval(tick, 1000);
   setInterval(() => { if (panel === 'map' && token && !document.hidden) loadMap(mapC && mapC.cx, mapC && mapC.cy); }, 20000);
-  setInterval(() => { if (visiting && token && !document.hidden) openFarm(visiting, true); }, 15000);
+  setInterval(() => { if (visiting && token && !document.hidden && !F) openFarm(visiting, true); }, 15000);
+  setInterval(() => { if (F && st && token && !document.hidden) checkWorld(); }, 2500);
+  setInterval(() => { if (F && st && token && !document.hidden) loadWorld(false); }, 20000);
   setInterval(() => { if (token && panel === 'friends' && !document.hidden) loadBoard(); }, 60000);
   paintSound();
   if (PA) PA.init({ // quảng cáo đang hiện: tắt tiếng, dừng vẽ 3D; xong thì chạy lại
@@ -345,7 +488,7 @@
     apply(st); if (village) renderVillage(village); renderOnline(lastOnline); loadBoard();
     if (panel) $('sheet-title').textContent = T('title_' + panel);
     if (panel === 'map' && mapC) loadMap(mapC.cx, mapC.cy);
-    if (visiting && visitFarm) { $('visit-label').textContent = T('visit_label', { name: visiting, lv: visitFarm.level }); syncView(); }
+    if (visiting && visitFarm) { $('visit-label').textContent = T('visit_label', { name: visiting, lv: visitFarm.level || 1 }); syncView(); }
     $('farm2d').replaceChildren(); renderFarm2d(); layout();
   });
   if (!GC.portal && 'serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

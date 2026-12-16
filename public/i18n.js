@@ -4,7 +4,7 @@
 (() => {
   const LANGS = [['en', 'English'], ['vi', 'Tiếng Việt'], ['es', 'Español'], ['pt-BR', 'Português (Brasil)'], ['id', 'Bahasa Indonesia'], ['fr', 'Français'],
     ['de', 'Deutsch'], ['ru', 'Русский'], ['ja', '日本語'], ['ko', '한국어'], ['zh-CN', '简体中文'], ['th', 'ไทย']];
-  const CODES = LANGS.map((l) => l[0]), V = '3';
+  const CODES = LANGS.map((l) => l[0]), V = '5';
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
   const match = (x) => {
     if (!x) return null; x = String(x).trim().toLowerCase().replace('_', '-');

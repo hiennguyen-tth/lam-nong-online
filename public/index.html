@@ -44,9 +44,9 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" href="/fonts/baloo-2-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v=4">
+<link rel="stylesheet" href="/style.css?v=5">
 <link rel="modulepreload" href="/vendor/three-0.160.0.module.min.js">
-<link rel="modulepreload" href="/farm3d.js?v=3">
+<link rel="modulepreload" href="/farm3d.js?v=5">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"%BASE_URL%/#website","name":"Farm Village Online","alternateName":"Làng Nông Online","url":"%BASE_URL%/","inLanguage":["en","vi","es","pt-BR","id","fr","de","ru","ja","ko","zh-CN","th"]},{"@type":["VideoGame","WebApplication"],"@id":"%BASE_URL%/#game","name":"Farm Village Online","alternateName":["Làng Nông Online","Farm Village"],"description":"Free multiplayer 3D farming game in the browser: grow crops, help friends water their farms, sell your harvest and fill the shared village silo together.","url":"%BASE_URL%/","image":"%BASE_URL%/og.png","inLanguage":["en","vi","es","pt-BR","id","fr","de","ru","ja","ko","zh-CN","th"],"genre":["Simulation","Farming","Casual"],"gamePlatform":["Web browser","Mobile web"],"playMode":"MultiPlayer","numberOfPlayers":{"@type":"QuantitativeValue","minValue":1},"applicationCategory":"GameApplication","applicationSubCategory":"Farming simulation","operatingSystem":"Any","browserRequirements":"Requires JavaScript; WebGL for 3D graphics","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"}},%FAQ_LD%]}</script>
 </head>
 <body class="is-title">
@@ -55,6 +55,7 @@
 <div id="stage" class="stage">
   <canvas id="scene" role="img" aria-label="3D view of your farm in Farm Village Online" data-i18n-attr="aria-label:scene_aria"></canvas>
   <div id="labels" class="labels"></div>
+  <div id="joy" class="joy" hidden role="application" aria-label="Joystick: drag to walk" data-i18n-attr="aria-label:joy_aria"><div class="joy-knob"></div></div>
   <div id="farm2d" class="farm2d" hidden></div>
   <p id="loader" class="loader" role="status" data-i18n="loading">Building your 3D farm…</p>
 
@@ -89,6 +90,7 @@
       <div class="hud-r">
         <div class="chip coins" title="Coins" data-i18n-attr="title:hud_coins"><span aria-hidden="true">🪙</span> <b id="hud-coins">0</b></div>
         <label class="ibtn langpick mini"><span aria-hidden="true">🌐</span><select class="lang-sel" aria-label="Language" data-i18n-attr="aria-label:lang_label"><option value="en">English</option></select></label>
+        <button id="btn-emote" class="ibtn" type="button" aria-label="Emotes &amp; settings" data-i18n-attr="aria-label:emote_btn" aria-haspopup="true">😊</button>
         <button id="btn-sound" class="ibtn" type="button" aria-label="Sound on/off" data-i18n-attr="aria-label:sound" aria-pressed="true">🔊</button>
         <a id="btn-help" class="ibtn" href="#guide" aria-label="How to play" data-i18n-attr="aria-label:help">❓</a>
         <button id="btn-logout" class="ibtn" type="button" aria-label="Log out" data-i18n-attr="aria-label:logout">🚪</button>
@@ -99,9 +101,14 @@
       <p id="silo-buff" class="buff" hidden></p>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </div>
+    <div id="emotes" class="emotes card" hidden>
+      <div class="emote-row"><button type="button" class="btn sm gold" data-emote="wave"><span aria-hidden="true">👋</span> <span data-i18n="emote_wave">Wave</span></button><button type="button" class="btn sm gold" data-emote="cheer"><span aria-hidden="true">🎉</span> <span data-i18n="emote_cheer">Cheer</span></button></div>
+      <label class="set"><input type="checkbox" id="set-walk" checked> <span data-i18n="set_walk">Walk to the shop &amp; barn</span></label>
+    </div>
+    <button id="btn-skip" class="btn sm gold skip-walk" type="button" hidden data-i18n="skip_walk">⏩ Skip walking</button>
 
     <div id="bottom" class="bottom">
-      <p class="hint" id="hint" data-i18n="hint">Tap a plot: plant 🌱 · water 💧 · harvest ✨</p>
+      <p class="hint" id="hint" data-i18n="hint">Tap a plot: till ⛏️ · plant 🌱 · water 💧 · harvest ✨</p>
       <div id="seedbar" class="seedbar" role="toolbar" aria-label="Seeds" data-i18n-attr="aria-label:seeds_aria"></div>
       <nav id="nav" class="nav" aria-label="Game menu" data-i18n-attr="aria-label:nav_aria">
         <button type="button" data-panel="shop"><span aria-hidden="true">🛒</span><small data-i18n="nav_shop">Shop</small></button>
@@ -197,6 +204,7 @@
       <li data-i18n-html="feat3_html"><strong>Cooperation, not competition</strong>: help water each other's crops and fill the silo so the whole village gets a bumper harvest.</li>
       <li data-i18n-html="feat4_html"><strong>Play anywhere</strong>: touch-friendly on phones, and you can add it to your home screen like an app.</li>
       <li data-i18n-html="feat5_html"><strong>Fair play</strong>: the server calculates all coins, XP and timers, so nobody can cheat from the browser.</li>
+      <li data-i18n-html="feat6_html"><strong>Your own little farmer</strong>: walk around the village, visit neighbours' land, help till, water and harvest, and work side by side for a co-op bonus.</li>
     </ul>
   </section>
   <section>
@@ -212,10 +220,10 @@
 </main>
 <footer><small>© <span data-i18n="brand">Farm Village Online</span> · <a href="/lien-he.html" data-i18n="footer_contact">Contact</a> · <a href="/chinh-sach.html" data-i18n="footer_privacy">Privacy policy</a></small></footer>
 <noscript><p class="noscript">Farm Village Online needs JavaScript to play.</p></noscript>
-<script src="/i18n.js?v=4" defer></script>
+<script src="/i18n.js?v=5" defer></script>
 <script src="/ads-config.js?v=2" defer></script>
-<script src="/game.js?v=4" defer></script>
-<script type="module" src="/farm3d.js?v=3" id="m3d"></script>
+<script src="/game.js?v=5" defer></script>
+<script type="module" src="/farm3d.js?v=5" id="m3d"></script>
 <script src="/ads.js?v=2" defer></script>
 </body>
 </html>
