@@ -5,6 +5,13 @@ const os = require('node:os'); const fs = require('node:fs'); const path = requi
 const { createApp } = require('../src/app'); const { fileStore } = require('../src/store');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ln-s-'));
+// Bản sao public/ với publisherId để trống: kiểm tra trạng thái "chưa bật quảng cáo".
+function adsOffDir() {
+  const dir = tmp(); fs.cpSync(path.join(__dirname, '..', 'public'), dir, { recursive: true });
+  const f = path.join(dir, 'ads-config.js'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/publisherId:\s*'[^']*'/, "publisherId: ''"));
+  fs.writeFileSync(path.join(dir, 'ads.txt'), '# chưa bật quảng cáo\n');
+  return dir;
+}
 async function boot(opts = {}) {
   const app = await createApp({ store: fileStore(tmp()), env: { BASE_URL: 'https://lamnong.example', ...(opts.env || {}) }, ...(opts.publicDir ? { publicDir: opts.publicDir } : {}) });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
@@ -36,7 +43,7 @@ test('ETag → 304, HTML/JS không bị cache cứng', async () => {
 });
 
 test('trang chủ: CSP chặt, không script/style nội tuyến, 3D nạp bằng module', async () => {
-  const { app, base } = await boot();
+  const { app, base } = await boot({ publicDir: adsOffDir() });
   const r = await fetch(base + '/'); const html = await r.text(); const csp = r.headers.get('content-security-policy');
   assert.match(csp, /script-src 'self';/); assert.match(csp, /style-src 'self';/); assert.match(csp, /frame-ancestors 'none'/); assert.ok(!/unsafe|google/.test(csp));
   assert.equal(r.headers.get('x-frame-options'), 'DENY');
@@ -72,8 +79,8 @@ test('SEO trung thực: JSON-LD hợp lệ, không có đánh giá giả, FAQ kh
 });
 
 test('quảng cáo: tắt mặc định; chỉ nới CSP và phục vụ ads.txt khi có publisherId', async () => {
-  const off = await boot();
-  const cfg = fs.readFileSync(path.join(__dirname, '..', 'public', 'ads-config.js'), 'utf8'); assert.match(cfg, /publisherId:\s*''/, 'kho mã phải để trống publisherId');
+  const off = await boot({ publicDir: adsOffDir() });
+  const cfg = fs.readFileSync(path.join(__dirname, '..', 'public', 'ads-config.js'), 'utf8'); assert.match(cfg, /publisherId:\s*'(ca-pub-\d{10,20})?'/, 'publisherId phải trống hoặc đúng dạng ca-pub-…');
   const adsTxt = await (await fetch(off.base + '/ads.txt')).text(); assert.ok(adsTxt.split('\n').every((l) => !l.trim() || l.startsWith('#')), 'ads.txt mặc định chỉ có chú thích');
   const html = await (await fetch(off.base + '/')).text();
   assert.equal((html.match(/class="ad-slot" hidden/g) || []).length, 2, 'hai khung quảng cáo ẩn sẵn'); assert.ok(!html.includes('adsbygoogle'));

@@ -4,7 +4,7 @@
 //   2) điền mã ô quảng cáo (data-ad-slot, dãy số) cho từng vị trí
 //   3) deploy lại (máy chủ sẽ tự nới Content-Security-Policy và tự phục vụ /ads.txt)
 window.ADS_CONFIG = {
-  publisherId: '',
+  publisherId: 'ca-pub-2330743593269954',
   slots: {
     belowGame: '',   // băng ngang ngay dưới khung game
     inContent: '',   // trong phần hướng dẫn bên dưới
