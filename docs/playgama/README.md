@@ -35,7 +35,7 @@ the gamemonetize / gamedistribution / crazygames / generic zips are file-by-file
 bash scripts/build-portal.sh playgama        # -> dist/playgama/ and dist/farm-village-playgama.zip (~1.9 MB, 55 files)
 node scripts/pg-scan.js dist/farm-village-playgama.zip     # static Playgama scan (also runs inside every build)
 API_BASE=https://my-server.example bash scripts/build-portal.sh playgama   # another API server
-bash tests/playgama/run_all.sh               # full QC (~30 min): build, scan, npm test, Playwright suites
+bash tests/playgama/run_all.sh               # full QC (~35 min): build, scan, npm test, Playwright suites; exit 1 on any failure
 ```
 
 No npm install is needed: the Bridge SDK file is vendored in `portal/playgama/vendor/` (npm `@playgama/bridge` 2.5.3,
