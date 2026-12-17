@@ -13,7 +13,28 @@ Playgama's moderators. Test logs: `dist/qc/playgama/logs/` (`summary.txt`), per-
 
 ## Test run (final, `bash tests/playgama/run_all.sh`)
 
-RESULTS_TABLE
+Final run on commit after `pg_storage` fix (2026-12-17, Chromium 158 via Playwright, local `node server.js`):
+
+| Step | Result |
+|---|---|
+| build + zip | OK, `dist/farm-village-playgama.zip` 1.9 MB, 55 files, SHA-256 `9362e338…df39fc2a` (zip bytes differ per build: timestamps) |
+| `pg-scan` (zip) | 0 errors |
+| `npm test` | **54 passed, 0 failed** (45 existing + 4 `guest.test.js` + 5 `playgama.test.js`) |
+| `targets_unchanged.py` | PASS: `public/` no diff; gamemonetize, gamedistribution, crazygames, generic: 30 files each, identical |
+| `equivalence.py` | PASS: 55 files, no difference beyond the API address |
+| `pg_smoke` | **114 passed, 0 failed**, 0 console errors, 0 requests outside archive + API |
+| `pg_offline` | **20 passed, 0 failed**, 0 console errors (+38 expected network messages, see below) |
+| `pg_ads` | **15 passed, 0 failed** |
+| `pg_storage` | **7 passed, 0 failed** (30 actions/60 s offline → 3 writes; 20 actions/60 s online → 1 write) |
+| `pg_names_chat` | **12 passed, 0 failed** |
+| `pg_lang` | **39 passed, 0 failed** |
+| `pg_real_bridge` | **20 passed, 0 failed** |
+| `pg_oldserver` | **7 passed, 0 failed** (+1 expected console message, see below) |
+| **Playwright total** | **234 passed, 0 failed, 0 N/A**; `run_all.sh` overall PASS |
+
+The run before this one (same code except the test fix) had `pg_storage` crash on the phone part: the test tapped a
+shop button before the farmer had walked to the shop and the panel had opened (Playwright timeout). Fixed in the test
+(wait for the panel); all other suites passed in that run with the same counts.
 
 Notes on the counts:
 * `pg_offline`: the 38 "Failed to load resource: net::ERR_CONNECTION_REFUSED" console messages are Chromium's own
@@ -78,7 +99,7 @@ Notes on the counts:
 | 3.1 gameplay, progression, onboarding | PASS (unchanged game) | levels, unlocks, hints; no new tutorial added |
 | 3.2.1 saves only via Bridge storage | PASS | no Web Storage call by the page (`pg_smoke`, `pg_storage`, `pg_offline`); online progress on the game server |
 | 3.2.x progress survives reload | PASS | online (`pg_real_bridge`, `pg_oldserver`), offline (`pg_offline` A) |
-| Required step 4: one get, batched writes, not every action | PASS | one `storage.get` (all suites); 31 actions/60 s → 3 writes offline, 33 → 1 online (`pg_storage`) |
+| Required step 4: one get, batched writes, not every action | PASS | one `storage.get` (all suites); 30 actions/60 s → 3 writes offline, 20 → 1 online (`pg_storage`) |
 | 3.3.1 music + effects | PASS | 2 music loops + 8 effects loaded and played (`pg_smoke` audio check) |
 | 3.3.2 recorded, not synthesized | PASS | synth removed (`pg-scan`: no `createOscillator`; runtime: 0 OscillatorNodes); files from pinned sources, SHA-256 checked; 4 of 10 re-verified against the GitHub originals on 2026-12-17 |
 | 3.3.3 mute button | PASS | HUD speaker button, real click → AudioContext suspended, again → running (`pg_smoke` audio) |

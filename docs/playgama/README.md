@@ -29,7 +29,7 @@ the gamemonetize / gamedistribution / crazygames / generic zips are file-by-file
 ## Build
 
 ```
-bash scripts/build-portal.sh playgama        # -> dist/playgama/ and dist/farm-village-playgama.zip (~2 MB, 58 files)
+bash scripts/build-portal.sh playgama        # -> dist/playgama/ and dist/farm-village-playgama.zip (~1.9 MB, 55 files)
 node scripts/pg-scan.js dist/farm-village-playgama.zip     # static Playgama scan (also runs inside every build)
 API_BASE=https://my-server.example bash scripts/build-portal.sh playgama   # another API server
 bash tests/playgama/run_all.sh               # full QC (~30 min): build, scan, npm test, Playwright suites
@@ -126,7 +126,7 @@ The Playwright tests need `pip install playwright` and Chromium (`python3 -m pla
 ### Storage (3.2.x, Required step 4)
 * The game's `localStorage` is rewritten to `PGStore`: one Bridge key `fvo` (JSON), one `storage.get` at start, writes
   at most every 20 s (first change at once), at once on hidden tab / page leave / before an interstitial / after the
-  guest account was created. Measured: 31 actions in 60 s offline → 3 writes; 33 actions online → 1 write.
+  guest account was created. Measured (final run): 30 actions in 60 s offline → 3 writes; 20 actions online → 1 write.
 * Online progress lives on the game server (server-authoritative, as on the website); Bridge storage keeps the guest
   credentials, settings, and the offline farm.
 
