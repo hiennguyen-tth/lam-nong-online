@@ -1,0 +1,21 @@
+bubbles.ogg: shipped 0.90s, source 29.66s, best correlation 0.950 at 2.00s
+bubbles.mp3: shipped 0.90s, source 29.66s, best correlation 0.947 at 2.00s
+click.ogg: shipped 0.01s, source 0.01s, best correlation 0.990 at 0.00s
+click.mp3: shipped 0.01s, source 0.01s, best correlation 0.999 at 0.00s
+coin.ogg: shipped 0.28s, source 0.28s, best correlation 0.993 at 0.00s
+coin.mp3: shipped 0.28s, source 0.28s, best correlation 1.000 at 0.00s
+coin_drop.ogg: shipped 0.82s, source 0.82s, best correlation 0.976 at 0.00s
+coin_drop.mp3: shipped 0.82s, source 0.82s, best correlation 0.911 at 0.00s
+error.ogg: shipped 0.10s, source 0.10s, best correlation 0.990 at 0.00s
+error.mp3: shipped 0.10s, source 0.10s, best correlation 0.992 at 0.00s
+land_grass.ogg: shipped 0.97s, source 0.98s, best correlation 0.972 at 0.00s
+land_grass.mp3: shipped 0.98s, source 0.98s, best correlation 0.953 at 0.00s
+lvl_mallet.ogg: shipped 2.99s, source 2.99s, best correlation 0.985 at 0.00s
+lvl_mallet.mp3: shipped 2.99s, source 2.99s, best correlation 0.995 at 0.00s
+m_poor_but_happy.ogg: shipped 48.00s, source 127.91s, best correlation 0.995 at 10.00s
+m_poor_but_happy.mp3: shipped 48.00s, source 127.91s, best correlation 0.997 at 10.00s
+m_quiet_village_1.ogg: shipped 48.00s, source 213.91s, best correlation 0.995 at 12.00s
+m_quiet_village_1.mp3: shipped 48.00s, source 213.91s, best correlation 0.998 at 12.00s
+pop.ogg: shipped 0.11s, source 0.11s, best correlation 0.966 at 0.00s
+pop.mp3: shipped 0.11s, source 0.11s, best correlation 0.967 at 0.00s
+ALL DERIVED
