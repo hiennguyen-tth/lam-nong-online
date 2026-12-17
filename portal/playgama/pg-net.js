@@ -47,6 +47,7 @@
   // ---------- account (guest) ----------
   function login(c) { return http('/api/login', { name: c.name, password: c.pw }).then(function (j) { if (j.token) { c.token = j.token; saveCred(c); log.push('net:login'); return true; } return j.error || 'login_failed'; }); }
   function createGuest() {
+    if (!net.hasGuest) return registerFallback(0); // server without /api/guest (GET /api/config has no 'guest' flag)
     return http('/api/guest', {}).then(function (j) {
       if (j.token && j.name && j.password && EN.N.isSafeName(j.name)) { saveCred({ name: j.name, pw: j.password, token: j.token }); log.push('net:guest'); return true; }
       if (j._status === 401 || j._status === 404) return registerFallback(0); // server without /api/guest (not deployed yet)
@@ -92,6 +93,7 @@
       return http('/api/config', null, 'GET', null, 10000).then(function (cfg) {
         if (stale()) return 'offline';
         if (cfg.crops) {
+          net.hasGuest = cfg.guest === true;
           return ensureAccount().then(function (r) {
             if (stale()) return 'offline';
             if (r === true) { setState('online'); return 'online'; }
@@ -211,7 +213,8 @@
     var play = $('pg-play'), offBtn = $('pg-offline'), started = false, offTimer = 0;
     var paint = function () {
       var s = net.state;
-      status(s === 'connecting' ? T('pg_connecting') : s === 'waking' ? T('pg_waking') : s === 'offline' ? T('pg_offline_status') : s === 'online' ? T('pg_ready') : '');
+      var busy = /^(register_limit|rate_limited|server_full|busy)$/.test(net.reason);
+      status(s === 'connecting' ? T('pg_connecting') : s === 'waking' ? T('pg_waking') : s === 'offline' ? T(busy ? 'pg_offline_busy' : 'pg_offline_status') : s === 'online' ? T('pg_ready') : '');
       if (s === 'offline' && offBtn) offBtn.hidden = true;
     };
     onState = paint; W.addEventListener('i18n:change', paint);

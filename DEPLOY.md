@@ -50,6 +50,7 @@ Game không có thư viện ngoài và **không cần Docker**: Render chạy th
 - Quảng cáo: `portal/portal-ads.js` (chỉ có trong zip, website không tải SDK nào). Game ID: GameMonetize `wzz4f35waez79heqpa60adghn35p44wo`, GameDistribution `ff07c1f17fe6451dbb769dac85e3f01f` (trong `scripts/build-portal.js`). Quảng cáo xen kẽ chỉ ở điểm nghỉ: lên cấp, mỗi lần bán thứ 3, khi rời vườn bạn về nhà; không trong 60 giây đầu, tối đa 1 lần/3 phút; khi quảng cáo chạy game tắt tiếng và dừng vẽ 3D.
 - Bản zip bỏ: phần hướng dẫn/SEO, service worker, AdSense, trang liên hệ, mọi link ra ngoài (giữ trang chính sách quyền riêng tư).
 - Chưa thử được với SDK thật (môi trường build chặn các tên miền SDK); hãy dùng công cụ test/QA của từng cổng sau khi tải zip lên.
+- **Playgama** có lớp build riêng (`scripts/build-playgama.js`): SDK Bridge nằm trong zip, chơi ngay bằng tài khoản khách (`POST /api/guest`), chế độ ngoại tuyến khi máy chủ ngủ, âm thanh thu sẵn, icon thay emoji, chat bằng câu có sẵn. Chi tiết, việc cần làm trên máy chủ và kết quả test: `docs/playgama/README.md`, `docs/compliance/ACCEPTANCE_PLAYGAMA.md`.
 
 ## Đăng lên cổng game (itch.io, CrazyGames…)
 - Mặc định trang **cấm nhúng iframe** (chống clickjacking). Để cổng game nhúng được, đặt biến môi trường `FRAME_ANCESTORS` trên Render bằng danh sách gốc https cách nhau bởi dấu cách, vd `https://itch.io https://*.itch.io https://html-classic.itch.zone https://*.crazygames.com` (kiểm tra đúng tên miền mà cổng dùng để nhúng).

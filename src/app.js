@@ -239,7 +239,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
       if (!ok) { acctFail.hit(akey); return send(res, 401, { error: 'bad_credentials' }); }
       return send(res, 200, { token: issueToken(pl) });
     }
-    if (p === '/api/config' && m === 'GET') return send(res, 200, { crops: C.CROPS, maxPlots: C.MAX_PLOTS, startPlots: C.START_PLOTS }, { 'Cache-Control': 'public, max-age=300' });
+    if (p === '/api/config' && m === 'GET') return send(res, 200, { crops: C.CROPS, maxPlots: C.MAX_PLOTS, startPlots: C.START_PLOTS, guest: true }, { 'Cache-Control': 'public, max-age=300' }); // guest: có /api/guest
     if (p === '/api/leaderboard' && m === 'GET') {
       if (now() - lb.t < 5000 && lb.v) return send(res, 200, lb.v);
       const top = Object.values(players).sort((a, b) => b.xp - a.xp || b.totalEarned - a.totalEarned).slice(0, 20)

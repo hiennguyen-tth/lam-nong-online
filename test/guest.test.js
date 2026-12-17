@@ -34,6 +34,7 @@ test('tên khách: mọi tổ hợp hợp lệ, ≤16 ký tự, không chứa ch
 
 test('/api/guest: chơi ngay không cần đăng ký; tên an toàn; mật khẩu dùng để đăng nhập lại; CORS', async () => {
   const { app, call, base } = await boot(tmp());
+  assert.equal((await call('/api/config')).guest, true, '/api/config báo có /api/guest');
   const g = await call('/api/guest', {}, null, { Origin: 'https://playgama.example' });
   assert.equal(g.status, 200); assert.ok(g.token && g.password && g.name);
   assert.ok(N.isSafeName(g.name), g.name); assert.equal(g.headers.get('access-control-allow-origin'), '*');

@@ -144,6 +144,29 @@ def run_2d(g):
     g.shot("2d-game")
 
 
+def run_audio(g):
+    """3.3.4: platform audio off at start -> silent (even after the player's own sound button); 3.3.3: the HUD mute
+    button (real click) silences and restores the sound."""
+    g.new_ctx(1280, 720)
+    g.open("pgaudio=0")
+    g.play()
+    g.pg.wait_for_timeout(1500)
+    a = g.ev("({ctx:PGAudio.ctx&&PGAudio.ctx.state,r:__pgAudio.reasons.slice()})")
+    g.press("#btn-sound"); g.pg.wait_for_timeout(300); g.press("#btn-sound"); g.pg.wait_for_timeout(600)
+    b = g.ev("({ctx:PGAudio.ctx&&PGAudio.ctx.state,r:__pgAudio.reasons.slice(),user:__pgAudio.user})")
+    g.check("audio: isAudioEnabled=false at start -> silent, stays silent after toggling the game's own sound button", a["ctx"] == "suspended" and "audio" in a["r"] and b["ctx"] == "suspended" and not b["user"], [a, b])
+    g.new_ctx(1280, 720)
+    g.open()
+    g.play()
+    g.pg.wait_for_timeout(1500)
+    on = g.ev("PGAudio.ctx.state")
+    g.press("#btn-sound"); g.pg.wait_for_timeout(600)
+    off = g.ev("({ctx:PGAudio.ctx.state,user:__pgAudio.user,pressed:document.getElementById('btn-sound').getAttribute('aria-pressed')})")
+    g.press("#btn-sound"); g.pg.wait_for_timeout(600)
+    back = g.ev("PGAudio.ctx.state")
+    g.check("audio: HUD mute button (real click) -> silent; again -> sound back", on == "running" and off["ctx"] == "suspended" and off["user"] and off["pressed"] == "false" and back == "running", [on, off, back])
+
+
 def main():
     build_test_package()
     srv = Server()
@@ -152,6 +175,7 @@ def main():
         for d in DEVICES:
             run_device(g, srv, *d)
         run_2d(g)
+        run_audio(g)
     finally:
         rc = g.finish()
         srv.stop()
