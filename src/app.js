@@ -9,6 +9,7 @@ const A = require('./auth');
 const N = require('./game/names');
 const { Counters, netKey } = require('./limits');
 const crypto = require('node:crypto');
+const { clean: cleanChat } = require('./game/profanity');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
@@ -354,6 +355,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
       case 'sell': r = E.sell(me, b); break;
       case 'expand': r = E.expand(me); break;
       case 'till': r = E.till(me, b); break;
+      case 'adReward': r = E.adReward(me, t); break;
       case 'helpWater': case 'helpTill': case 'helpHarvest': {
         const n = typeof b.user === 'string' ? byLower.get(b.user.toLowerCase()) : null;
         const o = n && players[n];
@@ -383,10 +385,11 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
       case 'chat': {
         const text = typeof b.text === 'string' ? b.text.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, C.CHAT_MAX) : '';
         if (!text) return { error: 'bad_request' };
+        const shown = cleanChat(text);
         const last = lastChat.get(me.name);
         if (last && (t - last.t < 2000 || (last.text === text && t - last.t < 15000))) return { error: 'chat_too_fast' };
         lastChat.set(me.name, { t, text });
-        const msg = { from: me.name, text, t }; chatLog.push(msg); if (chatLog.length > C.CHAT_HISTORY) chatLog.shift();
+        const msg = { from: me.name, text: shown, t }; chatLog.push(msg); if (chatLog.length > C.CHAT_HISTORY) chatLog.shift();
         broadcast('chat', msg);
         return { ok: true };
       }
@@ -491,7 +494,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   // dùng Upstash mặc định ghi mỗi 30 giây (file: 5 giây); đổi bằng SAVE_INTERVAL_MS. Tắt máy chủ (SIGTERM) vẫn ghi ngay.
   const saveIntervalMs = Number(env.SAVE_INTERVAL_MS) >= 1000 ? Number(env.SAVE_INTERVAL_MS) : store.kind === 'upstash' ? 30_000 : 5000;
   const timer = setInterval(flush, saveIntervalMs); timer.unref();
-  async function close() { clearInterval(timer); clearInterval(aoiTimer); clearInterval(pruneTimer); for (const s of streams.values()) for (const r of s) r.end(); const closed = new Promise((r) => server.close(r)); if (server.closeAllConnections) server.closeAllConnections(); await closed; saving = false; await flush(); }
+  async function close() { clearInterval(timer); clearInterval(aoiTimer); clearInterval(pruneTimer); for (const p of Object.values(players)) if (p.seen && p.seen !== p.seenSaved) { p.seenSaved = p.seen; dirty.add(p.name); } /* review N3: keep last-seen across a restart */ for (const s of streams.values()) for (const r of s) r.end(); const closed = new Promise((r) => server.close(r)); if (server.closeAllConnections) server.closeAllConnections(); await closed; saving = false; await flush(); }
   return { server, flush, close, players, village, presence, pruneGuests, saveIntervalMs, counters };
 }
 module.exports = { createApp, buildSecurityHeaders, localize };

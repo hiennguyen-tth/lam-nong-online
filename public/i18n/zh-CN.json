@@ -208,5 +208,12 @@
   "cant_plant_friend": "只能在自己的土地上播种。",
   "lot_mine": "🏡 我的农场",
   "err_already_tilled": "已经翻过地了。",
-  "feat6_html": "<strong>属于你的小农夫</strong>：在村里四处走走，去邻居的地里帮忙翻地、浇水、收获，并肩劳作还能获得奖励。"
+  "feat6_html": "<strong>属于你的小农夫</strong>：在村里四处走走，去邻居的地里帮忙翻地、浇水、收获，并肩劳作还能获得奖励。",
+  "reward_aria": "看广告得 +20 金币",
+  "reward_title": "🎬 免费金币",
+  "reward_btn": "看广告 · +20🪙",
+  "reward_left": "今天还剩 {n} 次",
+  "reward_got": "感谢观看！+{n}🪙",
+  "reward_skipped": "广告提前关闭，这次没有奖励。",
+  "err_ad_limit": "今天的广告奖励已经领完了，明天再来吧！"
 }

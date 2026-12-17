@@ -4,7 +4,7 @@ builds made from the base commit (git worktree)."""
 import filecmp, json, os, pathlib, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-BASE = os.environ.get("PG_BASE_COMMIT", "4134c84")
+BASE = os.environ.get("PG_BASE_COMMIT", "ced01a6")  # the owner's main (live on Render)
 
 
 def build(repo, target, out):

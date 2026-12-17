@@ -208,5 +208,12 @@
   "cant_plant_friend": "Kamu hanya bisa menanam di tanahmu sendiri.",
   "lot_mine": "🏡 Kebunku",
   "err_already_tilled": "Sudah dicangkul.",
-  "feat6_html": "<strong>Petani milikmu sendiri</strong>: jalan-jalan keliling desa, kunjungi tanah tetangga, bantu mencangkul, menyiram dan memanen, dan bekerja berdampingan untuk bonus."
+  "feat6_html": "<strong>Petani milikmu sendiri</strong>: jalan-jalan keliling desa, kunjungi tanah tetangga, bantu mencangkul, menyiram dan memanen, dan bekerja berdampingan untuk bonus.",
+  "reward_aria": "Tonton iklan untuk +20 koin",
+  "reward_title": "🎬 Koin gratis",
+  "reward_btn": "Tonton iklan · +20🪙",
+  "reward_left": "Sisa {n} hari ini",
+  "reward_got": "Terima kasih sudah menonton! +{n}🪙",
+  "reward_skipped": "Iklan ditutup terlalu cepat – kali ini tidak ada hadiah.",
+  "err_ad_limit": "Hadiah iklan hari ini sudah habis. Kembali lagi besok!"
 }

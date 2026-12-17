@@ -16,17 +16,20 @@ class Counters {
     if (this.mem.size > 50000) for (const [k, v] of this.mem) if (v.exp <= t) this.mem.delete(k);
   }
   // rules: [{name, windowMs, max, code, persist?}] → rule bị vượt, hoặc null (khi đó mọi bộ đếm đã +1)
+  // Review N1: RAM counters are reserved SYNCHRONOUSLY (before any await), so concurrent requests cannot all pass the
+  // checks while one of them waits for Redis; on refusal by Redis the reservation is released.
   async take(rules) {
     for (const r of rules) if (this.get(r) >= r.max) return r;                 // 0 lệnh Redis khi bị từ chối
+    const held = rules.map((r) => { const s = this.slot(r); this.set(r, this.get(r) + 1); return s.key; });
+    const release = () => rules.forEach((r, i) => { const e = this.mem.get(held[i]); if (e && e.n > 0) e.n--; });
     for (const r of rules) {
       if (!r.persist || !this.store || typeof this.store.incr !== 'function') continue;
       const { key, exp, t } = this.slot(r);
       let remote = 0;
       try { this.redisCmds++; remote = Number(await this.store.incr(key, exp - t + 1000)) || 0; } catch { remote = 0; }
-      if (remote > r.max) { this.set(r, Math.max(this.get(r), remote)); return r; }
-      if (remote > this.get(r) + 1) this.set(r, remote - 1);                  // bắt kịp số đếm trước khi khởi động lại
+      if (remote > r.max) { release(); this.set(r, Math.max(this.get(r), remote)); return r; }
+      if (remote > this.get(r)) this.set(r, remote);                          // bắt kịp số đếm trước khi khởi động lại
     }
-    for (const r of rules) this.set(r, this.get(r) + 1);
     return null;
   }
 }

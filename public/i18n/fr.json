@@ -208,5 +208,12 @@
   "cant_plant_friend": "Vous ne pouvez planter que sur votre propre terrain.",
   "lot_mine": "🏡 Ma ferme",
   "err_already_tilled": "Déjà bêché.",
-  "feat6_html": "<strong>Votre propre fermier</strong> : promenez-vous dans le village, rendez visite aux voisins, aidez à bêcher, arroser et récolter, et travaillez côte à côte pour un bonus."
+  "feat6_html": "<strong>Votre propre fermier</strong> : promenez-vous dans le village, rendez visite aux voisins, aidez à bêcher, arroser et récolter, et travaillez côte à côte pour un bonus.",
+  "reward_aria": "Regardez une pub pour +20 pièces",
+  "reward_title": "🎬 Pièces gratuites",
+  "reward_btn": "Voir une pub · +20🪙",
+  "reward_left": "Encore {n} aujourd'hui",
+  "reward_got": "Merci d'avoir regardé ! +{n}🪙",
+  "reward_skipped": "Pub fermée trop tôt – pas de récompense cette fois.",
+  "err_ad_limit": "Vous avez utilisé toutes les récompenses pub du jour. Revenez demain !"
 }

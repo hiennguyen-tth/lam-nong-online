@@ -2,7 +2,8 @@
 A. offline farm (isExternalCallsSupported=false, every action changes the local save): 60 s of steady real clicks
    (plots + shop purchases) -> at most 4 storage.set (first change at once, then at most one per 20 s); a hidden tab
    writes the pending change at once; the stored data equals what the game shows.
-B. online farm (the save holds only the guest credentials and settings): 60 s of steady real clicks -> at most 2 writes.
+B. online farm (the save holds the guest credentials, settings and ced01a6's progress snapshot): 60 s of steady real
+   clicks -> at most 4 writes (one per 20 s).
 Both: exactly one storage.get, no Web Storage."""
 import json, sys, time
 from pglib import PG, Server, build_test_package
@@ -60,7 +61,7 @@ def main():
         k = len(g.ev("window.__pgCalls"))
         n = tapping(g, 60)
         s = sets(g, k)
-        g.check(f"B online (phone): {n} real actions in 60 s -> {len(s)} storage.set (<= 2)", len(s) <= 2, [x[1] for x in s])
+        g.check(f"B online (phone): {n} real actions in 60 s -> {len(s)} storage.set (<= 4: credentials, settings and the progress snapshot ln_progress, at most one write per 20 s)", len(s) <= 4, [x[1] for x in s])
         names = [c[0] for c in g.ev("window.__pgCalls")]
         g.check("B: exactly one storage.get", sum(x.startswith("storage.get") for x in names) == 1)
         g.check("B: no Web Storage call by the page", g.ev("window.__webStorage.length") == 0)

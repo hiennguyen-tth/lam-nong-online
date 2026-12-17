@@ -1,55 +1,268 @@
 {
-  "_doc": "Playgama build (requirement 4.3.2): every emoji/symbol the UI can show -> an SVG icon. Value: [lucide icon name or 'own:<name>', css colour or '', fill (1 = filled)]. Generated into icons.json by make-icons.js.",
-  "💧": ["droplet", "#2f9be0", 1],
-  "🪙": ["coins", "#c98a00", 0],
-  "⛏": ["pickaxe", "#7a4f2e", 0],
-  "🌱": ["sprout", "#3c9a3c", 0],
-  "🛒": ["shopping-cart", "", 0],
-  "🧺": ["shopping-basket", "#a0662f", 0],
-  "🌾": ["wheat", "#c99a2e", 0],
-  "🎉": ["party-popper", "#e0559a", 0],
-  "🏡": ["house", "#b5562f", 0],
-  "✨": ["sparkles", "#e8b100", 0],
-  "🏠": ["warehouse", "#b5562f", 0],
-  "💞": ["heart-handshake", "#e0559a", 0],
-  "➕": ["plus", "", 0],
-  "＋": ["plus", "", 0],
-  "⬅": ["arrow-left", "", 0],
-  "⬆": ["arrow-up", "", 0],
-  "➡": ["arrow-right", "", 0],
-  "⬇": ["arrow-down", "", 0],
-  "↓": ["arrow-down", "", 0],
-  "→": ["arrow-right", "", 0],
-  "🟢": ["circle", "#2fb34a", 1],
-  "⭐": ["star", "#e8b100", 1],
-  "🌟": ["star", "#e8b100", 1],
-  "▶": ["play", "", 1],
-  "⏩": ["fast-forward", "", 0],
-  "🗺": ["map", "", 0],
-  "👥": ["users", "", 0],
-  "💬": ["message-circle", "", 0],
-  "📍": ["map-pin", "#d4452f", 0],
-  "🏆": ["trophy", "#c98a00", 0],
-  "💚": ["heart", "#2fb34a", 1],
-  "🔒": ["lock", "", 0],
-  "👋": ["hand", "#c98a00", 0],
-  "🌐": ["globe", "", 0],
-  "🔊": ["volume-2", "", 0],
-  "🔇": ["volume-x", "", 0],
-  "🥕": ["carrot", "#e8730c", 0],
-  "🍅": ["own:tomato", "#d93a2b", 0],
-  "🌽": ["own:corn", "#d9a300", 0],
-  "🎃": ["own:pumpkin", "#e8730c", 0],
-  "🧑‍🌾": ["user-round", "", 0],
-  "🧑": ["user-round", "", 0],
-  "😊": ["smile", "", 0],
-  "✕": ["x", "", 0],
-  "🌳": ["tree-deciduous", "#2f8a3c", 0],
-  "🌲": ["tree-pine", "#2f7a3c", 0],
-  "🌊": ["waves", "#2f9be0", 0],
-  "🌼": ["flower", "#e8b100", 0],
-  "⚠": ["triangle-alert", "#c98a00", 0],
-  "🔁": ["refresh-cw", "", 0],
-  "📶": ["wifi-off", "", 0],
-  "🛡": ["shield", "", 0]
+ "_doc": "Playgama build (requirement 4.3.2): every emoji/symbol the UI can show -> an SVG icon. Value: [lucide icon name or 'own:<name>', css colour or '', fill (1 = filled)]. Generated into icons.json by make-icons.js.",
+ "💧": [
+  "droplet",
+  "#2f9be0",
+  1
+ ],
+ "🪙": [
+  "coins",
+  "#c98a00",
+  0
+ ],
+ "⛏": [
+  "pickaxe",
+  "#7a4f2e",
+  0
+ ],
+ "🌱": [
+  "sprout",
+  "#3c9a3c",
+  0
+ ],
+ "🛒": [
+  "shopping-cart",
+  "",
+  0
+ ],
+ "🧺": [
+  "shopping-basket",
+  "#a0662f",
+  0
+ ],
+ "🌾": [
+  "wheat",
+  "#c99a2e",
+  0
+ ],
+ "🎉": [
+  "party-popper",
+  "#e0559a",
+  0
+ ],
+ "🏡": [
+  "house",
+  "#b5562f",
+  0
+ ],
+ "✨": [
+  "sparkles",
+  "#e8b100",
+  0
+ ],
+ "🏠": [
+  "warehouse",
+  "#b5562f",
+  0
+ ],
+ "💞": [
+  "heart-handshake",
+  "#e0559a",
+  0
+ ],
+ "➕": [
+  "plus",
+  "",
+  0
+ ],
+ "＋": [
+  "plus",
+  "",
+  0
+ ],
+ "⬅": [
+  "arrow-left",
+  "",
+  0
+ ],
+ "⬆": [
+  "arrow-up",
+  "",
+  0
+ ],
+ "➡": [
+  "arrow-right",
+  "",
+  0
+ ],
+ "⬇": [
+  "arrow-down",
+  "",
+  0
+ ],
+ "↓": [
+  "arrow-down",
+  "",
+  0
+ ],
+ "→": [
+  "arrow-right",
+  "",
+  0
+ ],
+ "🟢": [
+  "circle",
+  "#2fb34a",
+  1
+ ],
+ "⭐": [
+  "star",
+  "#e8b100",
+  1
+ ],
+ "🌟": [
+  "star",
+  "#e8b100",
+  1
+ ],
+ "▶": [
+  "play",
+  "",
+  1
+ ],
+ "⏩": [
+  "fast-forward",
+  "",
+  0
+ ],
+ "🗺": [
+  "map",
+  "",
+  0
+ ],
+ "👥": [
+  "users",
+  "",
+  0
+ ],
+ "💬": [
+  "message-circle",
+  "",
+  0
+ ],
+ "📍": [
+  "map-pin",
+  "#d4452f",
+  0
+ ],
+ "🏆": [
+  "trophy",
+  "#c98a00",
+  0
+ ],
+ "💚": [
+  "heart",
+  "#2fb34a",
+  1
+ ],
+ "🔒": [
+  "lock",
+  "",
+  0
+ ],
+ "👋": [
+  "hand",
+  "#c98a00",
+  0
+ ],
+ "🌐": [
+  "globe",
+  "",
+  0
+ ],
+ "🔊": [
+  "volume-2",
+  "",
+  0
+ ],
+ "🔇": [
+  "volume-x",
+  "",
+  0
+ ],
+ "🥕": [
+  "carrot",
+  "#e8730c",
+  0
+ ],
+ "🍅": [
+  "own:tomato",
+  "#d93a2b",
+  0
+ ],
+ "🌽": [
+  "own:corn",
+  "#d9a300",
+  0
+ ],
+ "🎃": [
+  "own:pumpkin",
+  "#e8730c",
+  0
+ ],
+ "🧑‍🌾": [
+  "user-round",
+  "",
+  0
+ ],
+ "🧑": [
+  "user-round",
+  "",
+  0
+ ],
+ "😊": [
+  "smile",
+  "",
+  0
+ ],
+ "✕": [
+  "x",
+  "",
+  0
+ ],
+ "🌳": [
+  "tree-deciduous",
+  "#2f8a3c",
+  0
+ ],
+ "🌲": [
+  "tree-pine",
+  "#2f7a3c",
+  0
+ ],
+ "🌊": [
+  "waves",
+  "#2f9be0",
+  0
+ ],
+ "🌼": [
+  "flower",
+  "#e8b100",
+  0
+ ],
+ "⚠": [
+  "triangle-alert",
+  "#c98a00",
+  0
+ ],
+ "🔁": [
+  "refresh-cw",
+  "",
+  0
+ ],
+ "📶": [
+  "wifi-off",
+  "",
+  0
+ ],
+ "🛡": [
+  "shield",
+  "",
+  0
+ ],
+ "🎬": [
+  "clapperboard",
+  "#7a4f2e",
+  0
+ ]
 }

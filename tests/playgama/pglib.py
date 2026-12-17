@@ -284,11 +284,13 @@ class PG:
     def tap_xy(self, x, y):
         (self.pg.touchscreen.tap if self.mob else self.pg.mouse.click)(x, y)
 
-    def press(self, sel):
+    def press(self, sel, moving=False):
         # real input (CDP mouse click / touchscreen tap) after Playwright's actionability checks (visible, stable,
         # receives events at its centre)
         loc = self.pg.locator(sel).first
         loc.wait_for(state="visible")
+        if moving:  # animated element (e.g. the pulsing rewarded button) is never "stable": real input at its centre
+            box = loc.bounding_box(); self.tap_xy(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2); return
         (loc.tap if self.mob else loc.click)(timeout=30000)
 
     def calls(self):

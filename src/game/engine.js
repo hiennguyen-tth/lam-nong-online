@@ -181,8 +181,20 @@ function view(p, now) {
     plots: plotsView(p),
     tilled: p.plots.map((c, i) => !c && !!(p.tilled && p.tilled[i])),
     nextPlotPrice: p.plots.length < C.MAX_PLOTS ? C.plotPrice(p.plots.length + 1, C.START_PLOTS) : null,
+    adsLeft: p.ads && p.ads.day === dayKey(now) ? C.AD_REWARD_DAILY - p.ads.n : C.AD_REWARD_DAILY,
     serverNow: now,
   };
+}
+
+// Thưởng xem quảng cáo: máy chủ không kiểm chứng được quảng cáo đã xem, nên giới hạn chặt theo ngày và khoảng cách.
+function adReward(p, now) {
+  const day = dayKey(now);
+  if (!p.ads || p.ads.day !== day) p.ads = { day, n: 0, last: 0 };
+  if (p.ads.n >= C.AD_REWARD_DAILY) return err('ad_limit');
+  if (now - p.ads.last < C.AD_REWARD_GAP_MS) return err('rate_limited');
+  p.ads.n++; p.ads.last = now;
+  p.coins += C.AD_REWARD_COINS;
+  return { ok: true, gain: C.AD_REWARD_COINS, left: C.AD_REWARD_DAILY - p.ads.n };
 }
 
 // "Làm chung": hai người cùng làm trên một nông trại trong COOP_WINDOW_MS → cả hai +XP (có trần/ngày, mỗi cặp cách nhau ≥ 60 giây).
@@ -207,4 +219,4 @@ function coopTouch(state, owner, actor, now, players) {
   return null;
 }
 
-module.exports = { levelOf, newPlayer, buy, plant, till, water, helpWater, helpTill, helpHarvest, harvest, sell, expand, donate, spiral, view, plotsView, dayKey, coopTouch };
+module.exports = { adReward, levelOf, newPlayer, buy, plant, till, water, helpWater, helpTill, helpHarvest, harvest, sell, expand, donate, spiral, view, plotsView, dayKey, coopTouch };

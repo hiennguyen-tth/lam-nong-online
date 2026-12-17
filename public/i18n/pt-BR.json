@@ -208,5 +208,12 @@
   "cant_plant_friend": "Você só pode plantar na sua própria terra.",
   "lot_mine": "🏡 Minha fazenda",
   "err_already_tilled": "Já está arado.",
-  "feat6_html": "<strong>Seu próprio fazendeiro</strong>: passeie pela vila, visite a terra dos vizinhos, ajude a arar, regar e colher, e trabalhem lado a lado para ganhar bônus."
+  "feat6_html": "<strong>Seu próprio fazendeiro</strong>: passeie pela vila, visite a terra dos vizinhos, ajude a arar, regar e colher, e trabalhem lado a lado para ganhar bônus.",
+  "reward_aria": "Assista a um anúncio por +20 moedas",
+  "reward_title": "🎬 Moedas grátis",
+  "reward_btn": "Ver anúncio · +20🪙",
+  "reward_left": "Restam {n} hoje",
+  "reward_got": "Obrigado por assistir! +{n}🪙",
+  "reward_skipped": "Anúncio fechado antes do fim – sem recompensa desta vez.",
+  "err_ad_limit": "Você já usou todas as recompensas de anúncio de hoje. Volte amanhã!"
 }

@@ -89,6 +89,12 @@
       ready.then(function (ok) { if (ok) sendReady(); else log.push('game_ready:waiting-for-bridge'); });
     },
     gameplayStart: function () {}, gameplayStop: function () {},
+    // ced01a6's game.js: rewarded button only when the platform supports rewarded ads (Required step 8: hide otherwise)
+    get hasRewarded() { return !!(B && rewOk); },
+    selfThrottle: true, // the Bridge controls interstitial frequency; game.js adds no cooldown of its own
+    // saves go through PGStore (boot.js) only; these exist for game.js's API and do nothing (no second writer)
+    save: function () { return Promise.resolve(); },
+    load: function () { return Promise.resolve(null); },
     rewardedSupported: function () { return rewOk; },
     interstitial: function (reason) {
       return ready.then(function () {

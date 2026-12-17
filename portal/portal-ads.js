@@ -2,7 +2,8 @@
 // Farm Village Online – ad adapter for game portals. Only copied into portal builds (scripts/build-portal.sh);
 // the normal website never loads this file or any portal SDK.
 // API: PortalAds.init({pause, resume}), loadingDone(), gameplayStart(), gameplayStop(),
-//      interstitial(reason) → Promise (always resolves), rewarded(reason) → Promise<boolean>.
+//      interstitial(reason) → Promise (always resolves), rewarded(reason) → Promise<boolean> (true chỉ khi xem hết),
+//      save(key, value) / load(keys) → lưu tiến trình qua kho lưu trữ của cổng game (Playgama Bridge storage, CrazyGames SDK.data).
 (() => {
   const cfg = window.GAME_CONFIG || {}, target = cfg.portal || 'generic';
   let hooks = { pause() {}, resume() {} }, ready = Promise.resolve(), playing = false;
@@ -52,7 +53,8 @@
             setTimeout(() => { if (current === ad && !sdkReady) { current = null; ad.finish(false); } }, 4000); // no ad shown
           }));
         },
-        rewarded() { return this.interstitial().then(() => false); }, // GameMonetize has no separate rewarded API in this SDK
+        // SDK GameMonetize không có API quảng cáo thưởng riêng: coi là xem xong khi quảng cáo thật sự hiện rồi trả game lại (SDK_GAME_PAUSE → SDK_GAME_START)
+        rewarded() { return this.interstitial(); },
       };
     })(),
 
@@ -110,6 +112,8 @@
         gameplayStart() { ready.then(() => safe(() => B().platform.sendMessage('gameplay_started'))); },
         gameplayStop() { ready.then(() => safe(() => B().platform.sendMessage('gameplay_stopped'))); },
         interstitial(reason) { return ready.then(() => adFlow((ad) => { if (!B() || !B().advertisement) return ad.finish(false); current = ad; B().advertisement.showInterstitial(reason); })); },
+        save(k, v) { return ready.then(() => { const b = B(); if (!b || !b.storage) return; return v == null ? b.storage.delete(k) : b.storage.set(k, v); }).catch((e) => log('save', e)); },
+        load(keys) { return ready.then(() => { const b = B(); return b && b.storage ? b.storage.get(keys) : null; }).catch(() => null); },
         rewarded(reason) { return ready.then(() => adFlow((ad) => { if (!B() || !B().advertisement) return ad.finish(false); reward = false; current = ad; B().advertisement.showRewarded(reason); })); },
       };
     })(),
@@ -129,6 +133,8 @@
         gameplayStop() { if (!playing) return; playing = false; ready.then(() => safe(() => S().game.gameplayStop())); },
         interstitial() { return req('midgame'); },
         rewarded() { return req('rewarded'); },
+        save(k, v) { return ready.then(() => { const d = S() && S().data; if (d) { if (v == null) d.removeItem(k); else d.setItem(k, v); } }).catch(() => {}); },
+        load(keys) { return ready.then(() => { const d = S() && S().data; return d ? keys.map((k) => d.getItem(k)) : null; }).catch(() => null); },
       };
     })(),
   };
@@ -142,6 +148,10 @@
     gameplayStart: () => safe(() => P.gameplayStart()),
     gameplayStop: () => safe(() => P.gameplayStop()),
     interstitial: (reason) => P.interstitial(reason || 'break').catch(() => false),
-    rewarded: (reason) => P.rewarded(reason || 'reward').catch(() => false),
+    rewarded: (reason) => P.rewarded(reason || 'reward').then((v) => v === true).catch(() => false),
+    hasRewarded: target !== 'generic',
+    selfThrottle: target === 'playgama' || target === 'gamedistribution', // cổng tự giới hạn tần suất quảng cáo xen kẽ
+    save: (k, v) => (P.save ? Promise.resolve(P.save(k, v == null ? null : String(v))) : Promise.resolve()),
+    load: (keys) => (P.load ? Promise.resolve(P.load(keys)) : Promise.resolve(null)),
   };
 })();

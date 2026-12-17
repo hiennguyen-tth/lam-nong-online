@@ -169,6 +169,10 @@ def run_narrow(g):
         g.check(f"{w}x{h}: own name fully visible ({own[0]})", own[1] <= own[2], own)
         g.check(f"{w}x{h}: widest guest names fully visible next to 99999 coins, HUD not overflowing", all(x[1] <= x[2] for x in worst["r"]) and not worst["ov"], worst)
         g.shot(f"narrow-{w}")
+        g.press("#nav button[data-panel=shop]")
+        g.until("!document.getElementById('sheet').hidden && !document.querySelector('#sheet section[data-panel=shop]').hidden", 20)
+        g.check(f"{w}x{h}: the 'Watch ad' offer is at the top of the Shop (HUD button hidden on small phones)", g.visible("#shop-reward-btn") and not g.visible("#btn-reward"))
+        g.press("#sheet-close")
 
 
 def run_audio(g):
@@ -177,7 +181,8 @@ def run_audio(g):
     g.new_ctx(1280, 720)
     g.open("pgaudio=0")
     g.play()
-    g.pg.wait_for_timeout(1500)
+    g.until("window.__pgLog.includes('interstitial:closed')", 20)
+    g.pg.wait_for_timeout(500)
     a = g.ev("({ctx:PGAudio.ctx&&PGAudio.ctx.state,r:__pgAudio.reasons.slice()})")
     g.press("#btn-sound"); g.pg.wait_for_timeout(300); g.press("#btn-sound"); g.pg.wait_for_timeout(600)
     b = g.ev("({ctx:PGAudio.ctx&&PGAudio.ctx.state,r:__pgAudio.reasons.slice(),user:__pgAudio.user})")
@@ -185,7 +190,7 @@ def run_audio(g):
     g.new_ctx(1280, 720)
     g.open()
     g.play()
-    g.pg.wait_for_timeout(1500)
+    g.until("window.__pgLog.includes('interstitial:closed') && !__pgAudio.reasons.length && PGAudio.ctx && PGAudio.ctx.state==='running'", 20)  # game-start ad over
     on = g.ev("PGAudio.ctx.state")
     g.press("#btn-sound"); g.pg.wait_for_timeout(600)
     off = g.ev("({ctx:PGAudio.ctx.state,user:__pgAudio.user,pressed:document.getElementById('btn-sound').getAttribute('aria-pressed')})")

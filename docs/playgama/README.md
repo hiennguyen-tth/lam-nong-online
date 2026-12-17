@@ -10,6 +10,16 @@ the gamemonetize / gamedistribution / crazygames / generic zips are file-by-file
 (`tests/playgama/targets_unchanged.py`). The only change outside the build layer is a new, additive server endpoint
 (`POST /api/guest`, see "Server" below) – **not deployed**.
 
+## Branch `playgama-port-v2` (merge with the owner's main `ced01a6`)
+
+`playgama-port-v2` = `playgama-port` merged with `ced01a6` ("Sửa theo QA Playgama", on GitHub main, probably live on
+Render). `public/` is exactly `ced01a6`'s; the other portal zips are identical to `ced01a6`'s output
+(`targets_unchanged.py` now compares with `ced01a6`). Server: `ced01a6`'s `adReward` action and chat profanity filter
+work together with this branch's guest accounts, limits, pruning and save interval. How the Playgama build adapts
+`ced01a6`'s portal features: rewarded offer kept (only on a completed ad, server-limited; 🎬 drawn as an icon);
+interstitial after pressing Play kept (Bridge decides frequency); `ced01a6`'s portal storage sync replaced by the single
+debounced PGStore writer; `ced01a6`'s `playgama-bridge-config.json` kept.
+
 ## Tóm tắt cho chủ game (Vietnamese summary for the owner)
 
 * Bản Playgama chơi ngay không cần đăng ký: bấm **Chơi** là vào, game tự tạo tài khoản khách với tên an toàn
@@ -18,6 +28,9 @@ the gamemonetize / gamedistribution / crazygames / generic zips are file-by-file
   nút **Chơi ngoại tuyến**; nếu sau 90 giây vẫn không có máy chủ thì tự chuyển sang chơi ngoại tuyến. Chế độ ngoại tuyến
   dùng đúng luật của máy chủ (engine.js), nông trại riêng lưu trong bộ nhớ Playgama; có nút **Kết nối với làng** để vào lại
   bản online.
+* Bản này đã gộp bản sửa theo QA Playgama của anh/chị (ced01a6): giữ nút **xem quảng cáo +20 xu** (chỉ cộng xu khi xem
+  hết, máy chủ giới hạn 5 lần/ngày), giữ quảng cáo xen kẽ ngay sau khi bấm Chơi, giữ tệp `playgama-bridge-config.json`;
+  phần đồng bộ lưu trữ của ced01a6 được thay bằng một đường lưu duy nhất qua Bridge (tránh ghi hai lần).
 * Chat chỉ dùng 8 câu có sẵn (dịch 12 thứ tiếng). Tên người chơi khác (đặt trên website) bị che thành "Nông dân #1234"
   nếu không phải tên khách an toàn. Chat tự do từ website không hiện trong bản Playgama.
 * Âm thanh là file thu sẵn (CC0 / CC BY 4.0) + nhạc nền; biểu tượng emoji thay bằng icon SVG (Lucide, ISC).
@@ -109,15 +122,20 @@ The Playwright tests need `pip install playwright` and Chromium (`python3 -m pla
   the 12 languages.
 
 ### Ads (2.1.x, 2.2.x) – `portal/playgama/pg-ads.js`
-* Interstitial at the game's natural breaks only: level up, every 3rd sale, coming back home from a neighbour's farm.
-  The website's own rules (none in the first 60 s, at most one per 3 min) are **removed** in this build (Required step 7:
-  the Bridge controls frequency). Bridge storage is flushed before each interstitial.
+* Interstitial at the game's breaks: once right after the player pressed Play (`game_start`, added by the owner in
+  ced01a6 after Playgama QA), level up, every 3rd sale, coming back home from a neighbour's farm. No ad on the title
+  screen before any input. game.js (ced01a6) skips its own cooldown when the adapter says `selfThrottle` – pg-ads.js
+  does, so the Bridge controls frequency (Required step 7; `playgama-bridge-config.json` from ced01a6 sets the Bridge's
+  `minimumDelayBetweenInterstitial: 60`). Bridge storage is flushed before each interstitial.
 * Pause/mute controller with reasons `ad`, `platform` (PAUSE_STATE_CHANGED), `hidden` (visibilitychange) and `audio`
   (isAudioEnabled at start / AUDIO_STATE_CHANGED, mute only): the 3D loop stops and all audio is suspended until the last
   reason clears.
-* Rewarded: the adapter grants only when `rewarded` arrived and the ad ended `closed` (tested for all outcomes), but the
-  game has **no rewarded offer** (coins are server-authoritative; an unverifiable "+coins" endpoint would be a cheat
-  vector). No "Watch ad" button exists. No banners.
+* Rewarded (ced01a6): a "Watch ad · +20 coins" offer (HUD button, and a row at the top of the Shop; on phones ≤420 px only
+  the Shop row, to keep the player's name readable). The adapter returns true only when `rewarded` arrived and the ad
+  ended `closed`; only then does game.js ask the server for the reward (`adReward`, server-limited to 5 per day, ≥20 s
+  apart, +20 coins). Skipped / failed ads: nothing, a "no reward" notice. Hidden when `isRewardedSupported` is false
+  (Required step 8). The reward is a bonus, never needed to progress (2.2). Offline mode applies the same rule locally.
+  The server cannot verify that an ad was watched; the 5/day limit bounds that (owner's decision in ced01a6). No banners.
 
 ### Audio (3.3.x) – `portal/playgama/pg-audio.js`
 * The website's Web Audio synthesizer (`sfx()` with oscillators) is replaced by a sample player for recorded files:
@@ -145,7 +163,10 @@ The Playwright tests need `pip install playwright` and Chromium (`python3 -m pla
 ### Storage (3.2.x, Required step 4)
 * The game's `localStorage` is rewritten to `PGStore`: one Bridge key `fvo` (JSON), one `storage.get` at start, writes
   at most every 20 s (first change at once), at once on hidden tab / page leave / before an interstitial / after the
-  guest account was created. Measured (final run): 30 actions in 60 s offline → 3 writes; 20 actions online → 1 write.
+  guest account was created. ced01a6's own portal storage sync (`PortalAds.save/load`, restore at boot, saving the
+  language) is removed in this build so PGStore is the **only** writer; its progress snapshot `ln_progress` (written when
+  coins/level change) goes through PGStore, i.e. at most one Bridge write per 20 s. Limits checked: ≤ 4 writes per 60 s
+  of steady play online and offline (`pg_storage`).
 * Online progress lives on the game server (server-authoritative, as on the website); Bridge storage keeps the guest
   credentials, settings, and the offline farm.
 
@@ -172,13 +193,15 @@ What the server sends to Upstash with this branch's code (counted with a fake Up
 | Source | Commands | Worst case / month |
 |---|---|---|
 | New guest (`POST /api/guest`) | 1 `INCR` on the global daily counter (+1 `PEXPIRE` for the first guest of the day). Per-IP, per-network and per-minute limits are checked **in RAM first**; a refused request sends **0** commands, and once Redis reports the daily cap is reached the refusals are answered from RAM too. | at the global cap of 1,500 guests/day: ~1,501/day ≈ **45k** |
-| Saving progress | Only changed players, in one `HSET` (one per 50 changed players) every **30 s** while anyone changes something (was every 5 s; `SAVE_INTERVAL_MS` to change; the file store keeps 5 s). Last-seen is kept in RAM and written with those saves, or on its own at most once a day per player. | someone playing 24/7: 2,880/day ≈ **86k** (the old 5 s interval: ≈ 518k, over the quota) |
+| Saving progress | Only changed players, in one `HSET` **per 50 changed players** every **30 s** while anyone changes something (was every 5 s; `SAVE_INTERVAL_MS` to change; the file store keeps 5 s). Last-seen is kept in RAM and written with those saves, or on its own at most once a day per player. | ≤ 50 players active at the same time, 24/7: 2,880/day ≈ **86k**; scales with ceil(active players / 50) per 30 s (the old 5 s interval: ≈ 518k for one player) |
 | Start-up | 1 `HGETALL` per (re)start | negligible |
 | Guest pruning | 1 `HDEL` per 50 deleted guests, every 6 h at most | negligible |
-| Logins, game actions, chat, positions, SSE | 0 (kept in RAM) | 0 |
+| Logins | a login issues a token, so the player is saved once in the next batched `HSET` (no extra command if others are saved in the same 30 s) | included above |
+| Game actions, chat, positions, SSE | no command of their own (changes go into the batched save) | 0 |
 
-Worst case total ≈ **131k/month** (about a quarter of the Free quota) even with an attacker saturating the guest cap and
-continuous play. Trade-off: a crash (not a normal stop/redeploy, which saves at once) can lose up to 30 s of progress.
+Worst case total ≈ **131k/month** (about a quarter of the Free quota) with an attacker saturating the guest cap and
+continuous play by **up to 50 simultaneously active players**; every further 50 simultaneously active players add up to
+86k/month. `HGETALL` at every Render spin-up loads all accounts (one command, but its size grows with the accounts). Trade-off: a crash (not a normal stop/redeploy, which saves at once) can lose up to 30 s of progress.
 If Upstash ever answers "max requests limit exceeded", saves fail for everyone until the next month: watch the usage
 page in the Upstash console. Estimates were not measured against the real Upstash service.
 

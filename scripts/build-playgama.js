@@ -38,11 +38,15 @@ function engineBundle() { // src/game/config.js + names.js + engine.js -> window
 
 function patchGame(src) {
   const F = 'game.js';
-  src = rep(src, 'localStorage', 'PGStore', F, 3);
+  // storage: ONE writer – PGStore (Bridge storage, debounced; boot.js). ced01a6's own portal sync (PortalAds.save/load,
+  // restore at boot, language save) is removed in this build: it would be a second, undebounced writer.
+  src = repRe(src, /  const store = \{\n    get: \(k\) => \{ try \{ return localStorage\.getItem\(k\); \} catch \{ return null; \} \},\n    set: [^\n]*\n  \};\n/,
+    "  const store = { get: (k) => PGStore.getItem(k), set: (k, v) => { if (v == null) PGStore.removeItem(k); else PGStore.setItem(k, String(v)); } }; // playgama: Bridge storage only\n", F);
+  src = rep(src, "    if (PA && e.detail) PA.save('ln_lang', e.detail);\n", '', F); // 3.4: language comes from platform.language only
   src = rep(src, "const T = (k, p) => (window.I18N ? window.I18N.t(k, p) : k);",
     "const T = (k, p) => (window.I18N ? window.I18N.t(k, p) : k);\n  const DN = (n) => (window.PGNet ? window.PGNet.dn(n) : n); // playgama: only safe names are shown (4.1.12)", F);
-  // ads: natural breaks only; no own cooldown / first-minute rule (Bridge "Required steps" 7: the Bridge controls frequency)
-  src = rep(src, "    if (now - T0 < 60000 || now - lastAd < 180000) return; lastAd = now;\n", '    lastAd = now;\n', F);
+  // ads: no own cooldown in this build – pg-ads.js sets PortalAds.selfThrottle = true, which game.js (ced01a6) honours
+  // (Bridge "Required steps" 7: the Bridge controls frequency). The interstitial 'game_start' comes after the Play click.
   // audio: the Web Audio synthesizer is replaced by recorded files (3.3.2)
   src = repRe(src, /  \/\/ ----- Âm thanh nhỏ tự tổng hợp[\s\S]*?\n  const paintSound = \(\) => \{([^\n]*)\};\n/,
     "  // playgama build: recorded audio files only (portal/playgama/pg-audio.js), no synthesized sound\n  function sfx(kind) { if (muted || adPaused) return; if (window.PGAudio) window.PGAudio.play(kind); }\n  const paintSound = () => {$1; if (window.PGAudio) window.PGAudio.userMute(muted); };\n", F);
@@ -97,7 +101,7 @@ function patchGame(src) {
   src = rep(src, "const l = $('loader'); l.hidden = !!st;\n    l.removeAttribute('data-i18n'); l.dataset.i18n = 'no3d'; l.textContent = T('no3d'); if (st) renderFarm2d();",
     "const l = $('loader'); l.hidden = true; if (st) renderFarm2d();", F);
   src = rep(src, "    if (use2d) $('loader').textContent = T('no3d');\n", '', F);
-  for (const bad of ['createOscillator', 'AudioContext', 'localStorage', 'Escape', 'logout()', "T('no3d')"]) if (src.includes(bad)) throw new Error('build-playgama: game.js still contains ' + bad);
+  for (const bad of ['createOscillator', 'AudioContext', 'localStorage', 'Escape', 'logout()', "T('no3d')", 'PA.save', 'PA.load']) if (src.includes(bad)) throw new Error('build-playgama: game.js still contains ' + bad);
   return src;
 }
 
@@ -190,7 +194,11 @@ module.exports = function buildPlaygama(out, { apiBase }) {
   fs.writeFileSync(path.join(out, 'vendor', 'playgama-bridge', 'playgama-bridge.js'), bsrc);
   fs.copyFileSync(path.join(PG, 'vendor', 'playgama-bridge.LICENSE'), path.join(out, 'vendor', 'playgama-bridge', 'LICENSE'));
   fs.copyFileSync(path.join(PG, 'vendor', 'VERSION.txt'), path.join(out, 'vendor', 'playgama-bridge', 'VERSION.txt'));
-  fs.writeFileSync(path.join(out, 'playgama-bridge-config.json'), JSON.stringify({ advertisement: {} }, null, 2) + '\n');
+  // config: keep the one scripts/build-portal.js writes (owner's, ced01a6: interstitial minimum delay 60 s, rewarded
+  // placement 'coins', banners off); write a minimal one only if it is missing
+  const cfgFile = path.join(out, 'playgama-bridge-config.json');
+  if (!fs.existsSync(cfgFile)) fs.writeFileSync(cfgFile, JSON.stringify({ advertisement: {} }, null, 2) + '\n');
+  JSON.parse(read(cfgFile));
   fs.mkdirSync(path.join(out, 'vendor', 'lucide'), { recursive: true });
   fs.copyFileSync(path.join(PG, 'licenses', 'lucide-static_LICENSE.txt'), path.join(out, 'vendor', 'lucide', 'LICENSE'));
   // 3. playgama runtime files

@@ -6,7 +6,7 @@ import os, pathlib, re, shutil, subprocess, sys, tempfile
 import pglib
 from pglib import PG, Server, build_test_package
 
-BASE = os.environ.get("PG_BASE_COMMIT", "4134c84")
+BASE = os.environ.get("PG_BASE_COMMIT", "ced01a6")  # the owner's main (live on Render)
 
 
 def main():

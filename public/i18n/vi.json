@@ -208,5 +208,12 @@
   "cant_plant_friend": "Chỉ gieo được trên đất của mình.",
   "lot_mine": "🏡 Vườn của tôi",
   "err_already_tilled": "Ô này đã cuốc rồi.",
-  "feat6_html": "<strong>Nhân vật nông dân của riêng bạn</strong>: đi dạo quanh làng, sang đất hàng xóm cuốc, tưới, thu hoạch giúp và làm chung để nhận thưởng."
+  "feat6_html": "<strong>Nhân vật nông dân của riêng bạn</strong>: đi dạo quanh làng, sang đất hàng xóm cuốc, tưới, thu hoạch giúp và làm chung để nhận thưởng.",
+  "reward_aria": "Xem quảng cáo nhận +20 xu",
+  "reward_title": "🎬 Xu miễn phí",
+  "reward_btn": "Xem QC · +20🪙",
+  "reward_left": "Hôm nay còn {n} lần",
+  "reward_got": "Cảm ơn bạn đã xem! +{n}🪙",
+  "reward_skipped": "Quảng cáo bị tắt sớm – lần này không có thưởng.",
+  "err_ad_limit": "Hôm nay bạn đã nhận hết thưởng xem quảng cáo. Mai quay lại nhé!"
 }

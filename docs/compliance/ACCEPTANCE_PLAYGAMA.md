@@ -88,11 +88,11 @@ Notes on the counts:
 | Req | Verdict | Evidence |
 |---|---|---|
 | 2.1 only Bridge ads | PASS (static) | AdSense / other SDKs removed (`pg-scan`) |
-| 2.1 interstitial at logical pauses only | PASS | level up, every 3rd sale, back home from a neighbour; none during 15 s of plain play (`pg_ads` 1–2) |
+| 2.1 interstitial at logical pauses only | PASS / RISK | none on the title before input; one after the player pressed Play (`game_start`, ced01a6, requested by Playgama QA per the owner); then only level up, 3rd sale, back home (`pg_ads` 0–2). RISK: whether moderators count "after Play" as a logical pause |
 | 2.1 pause game + sound during ads | PASS | `pg_ads` 2 (3D loop stopped, AudioContext suspended while `opened`, resumed after `closed`) |
 | 2.1 ad failure: game continues | PASS | `pg_ads` 4 |
 | Required step 7: no own cooldown | PASS | website's 60 s / 3 min rules removed; second break 10 s later calls the Bridge again (`pg_ads` 3) |
-| 2.2 rewarded | PASS (adapter) / N/A (game) | no rewarded offer in the game (no "Watch ad" button, `pg_ads` 6); adapter grants only on complete (`pg_ads` 5) |
+| 2.2 rewarded | PASS | ced01a6's "Watch ad · +20 coins" offer (opt-in button, labelled as an ad, bonus only): real clicks – skipped and failed ads give nothing, a completed ad gives exactly +20 coins from the server, game paused + muted during the ad; hidden when `isRewardedSupported` is false (`pg_ads` 5–6). Server limit 5/day, ≥ 20 s apart (ced01a6 `adReward`) |
 | 2.3 banners | N/A | none |
 | 2.4 / 2.5 payments, real money | N/A | none |
 
@@ -173,6 +173,20 @@ Full `run_all.sh` on `07377f5`: **overall PASS** – `npm test` 71 passed / 0 fa
 Reviewer's `tests/playgama-review/server_review.test.js` (not edited): 8 passed. Its observation lines changed as
 expected. One line no longer measures a refusal: it pre-fills a per-IP counter in its fake Redis, but per-IP limits are
 RAM-only now, so that request is accepted (200) and costs 1 `INCR`.
+
+## v2: merge with the owner's main (ced01a6) and review N1/N5
+
+| Item | What was done | Evidence |
+|---|---|---|
+| merge | `playgama-port-v2` = `playgama-port` + `ced01a6`; one conflict (imports in `src/app.js`) | `public/` = `ced01a6` (`targets_unchanged`), other portal zips = `ced01a6` output |
+| ced01a6 storage sync | removed in the playgama build (`PortalAds.save/load` no-ops, restore-at-boot and language save removed): PGStore is the only, debounced writer | `npm test` (no `PA.save/PA.load`, no `localStorage`), `pg_storage` |
+| ced01a6 rewarded | kept and tested (see 2.2); 🎬 mapped to a Lucide icon; HUD button hidden ≤ 420 px, offer at the top of the Shop | `pg_ads`, `pg_smoke` |
+| ced01a6 interstitial after Play | kept; no own cooldown (`selfThrottle`) | `pg_ads` 0 |
+| ced01a6 `playgama-bridge-config.json` | kept as written by `build-portal.js` | `pg-scan` (valid JSON) |
+| N1 race | RAM counters reserved before awaiting Redis, released on refusal | `test/guest-abuse.test.js` (80 concurrent `take()` with a slow Redis → exactly 3 allowed; HTTP 30 concurrent → ≤ cap) |
+| N3 | `close()` persists in-RAM last-seen | `test/guest-abuse.test.js` |
+| N5 | README budget caveats (HSET per 50 players, logins, HGETALL size) | README |
+| N2, N4 | not changed (documented) | – |
 
 ## Not verified / open risks (summary)
 1. Real Playgama platform (ads, pause events, cloud storage, CSP/iframe rules, whether calls to our API host are

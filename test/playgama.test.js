@@ -35,7 +35,9 @@ test('playgama: Bridge first in <head>, nothing else loaded before initialize, n
 
 test('playgama: game code patched (no Web Storage, no synth, no Esc, no own ad cooldown, all API via PGNet)', () => {
   const g = fs.readFileSync(path.join(build(), 'game.js'), 'utf8');
-  for (const bad of ['localStorage', 'createOscillator', 'AudioContext', "'Escape'", 'now - lastAd < 180000', 'fetch(']) assert.ok(!g.includes(bad), bad);
+  for (const bad of ['localStorage', 'createOscillator', 'AudioContext', "'Escape'", 'fetch(', 'PA.save', 'PA.load']) assert.ok(!g.includes(bad), bad);
+  // own cooldown only for portals that do not throttle themselves; the playgama adapter declares selfThrottle
+  assert.match(g, /!PA\.selfThrottle && \(now - T0 < 60000/); assert.match(fs.readFileSync(path.join(build(), 'pg-ads.js'), 'utf8'), /selfThrottle: true/);
   assert.match(g, /window\.PGNet\.api\(path, body, method\)/);
   const i = fs.readFileSync(path.join(build(), 'i18n.js'), 'utf8');
   assert.ok(!/navigator\.language|localStorage|location\.search/.test(i)); assert.match(i, /window\.__pgLang/);

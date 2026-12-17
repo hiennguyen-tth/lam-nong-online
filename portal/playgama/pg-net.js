@@ -155,6 +155,7 @@
         case 'sell': r = E.sell(p, b); break;
         case 'expand': r = E.expand(p); break;
         case 'till': r = E.till(p, b); break;
+        case 'adReward': r = E.adReward ? E.adReward(p, t) : { error: 'pg_offline' }; break; // same daily limit as the server
         case 'donate':
           r = E.donate(p, b);
           if (r.ok) {

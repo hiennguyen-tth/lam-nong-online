@@ -47,6 +47,7 @@ html.pg-touch .stage:has(.sheet-open) .joy{display:none!important}
   .player{flex:1 1 auto}
 }
 @media (max-width:420px){
+  .hud-r #btn-reward{display:none!important} /* small phones: the same 'Watch ad' offer stays at the top of the Shop */
   .player .avatar{display:none}
   .player.chip{padding-left:.6rem;padding-right:.6rem}
   .hud-r{gap:.2rem}.hud-r .ibtn{width:34px;height:34px}

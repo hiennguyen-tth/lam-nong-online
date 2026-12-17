@@ -208,5 +208,12 @@
   "cant_plant_friend": "You can only plant on your own land.",
   "lot_mine": "🏡 My farm",
   "err_already_tilled": "Already tilled.",
-  "feat6_html": "<strong>Your own little farmer</strong>: walk around the village, visit neighbours' land, help till, water and harvest, and work side by side for a co-op bonus."
+  "feat6_html": "<strong>Your own little farmer</strong>: walk around the village, visit neighbours' land, help till, water and harvest, and work side by side for a co-op bonus.",
+  "reward_aria": "Watch an ad for +20 coins",
+  "reward_title": "🎬 Free coins",
+  "reward_btn": "Watch ad · +20🪙",
+  "reward_left": "{n} left today",
+  "reward_got": "Thanks for watching! +{n}🪙",
+  "reward_skipped": "Ad closed early – no reward this time.",
+  "err_ad_limit": "You've used all ad rewards for today. Come back tomorrow!"
 }

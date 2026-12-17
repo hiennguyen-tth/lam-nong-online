@@ -168,3 +168,33 @@ test('pruning: a guest seen recently (logged in) is kept; a full server prunes i
   assert.ok(app.players[g2.name], 'the returning guest is kept');
   await app.close();
 });
+
+test('limits (review N1): concurrent requests cannot pass the RAM caps while one waits for Redis', async () => {
+  const { Counters } = require('../src/limits');
+  let incrs = 0;
+  const slowStore = { incr: async () => { incrs++; await new Promise((r) => setTimeout(r, 40)); return incrs; } };
+  const c = new Counters({ store: slowStore });
+  const rules = [{ name: 'ip', windowMs: 60_000, max: 3, code: 'register_limit' }, { name: 'all', windowMs: 60_000, max: 1000, code: 'busy', persist: true }];
+  const res = await Promise.all(Array.from({ length: 80 }, () => c.take(rules)));
+  assert.equal(res.filter((r) => r === null).length, 3, 'exactly 3 allowed'); assert.equal(incrs, 3, 'Redis only for allowed requests');
+  // refusal by Redis releases the RAM reservation of the other rules
+  const c2 = new Counters({ store: { incr: async () => 999 } });
+  const r2 = await c2.take([{ name: 'ip2', windowMs: 60_000, max: 3, code: 'x' }, { name: 'all2', windowMs: 60_000, max: 10, code: 'busy', persist: true }]);
+  assert.equal(r2.code, 'busy'); assert.equal(c2.get({ name: 'ip2', windowMs: 60_000 }), 0, 'per-IP reservation released');
+  const { app, call } = await boot({ env: { GUEST_GLOBAL_PER_MIN: '5' } });
+  const st = await Promise.all(Array.from({ length: 30 }, (_, i) => call('/api/guest', {}, { ip: `10.77.${i}.1` })));
+  const okN = st.filter((x) => x.status === 200).length; await app.close();
+  // never more than the per-minute cap (some requests may also get 503 'busy' from the 4-hashes-at-once guard)
+  assert.ok(okN >= 1 && okN <= 5, `HTTP: 30 concurrent requests -> ${okN} created (cap 5)`);
+  assert.ok(st.every((x) => [200, 429, 503].includes(x.status)));
+});
+
+test('last-seen survives a restart (review N3): close() persists the in-RAM value', async () => {
+  let t = 1_700_000_000_000; const dir = tmp();
+  const a = await boot({ store: fileStore(dir), now: () => t });
+  const g = await a.call('/api/guest', {}, { ip: '10.5.5.1' }); await a.app.flush();
+  t += 3 * 3600_000; await a.call('/api/me', null, { ip: '10.5.5.1', tok: g.token }); await a.app.close();
+  const b = await boot({ store: fileStore(dir), now: () => t + 2 * 60_000 });
+  assert.equal(b.app.players[g.name].seen, t); assert.ok(!b.app.pruneGuests(3600_000).includes(g.name));
+  await b.app.close();
+});

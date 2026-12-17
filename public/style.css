@@ -209,3 +209,6 @@ body.portal{overflow:hidden}body.portal .stage{height:100vh;height:100dvh;min-he
 .skip-walk{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(200px + var(--sab));z-index:8;animation:bubIn .2s}
 @media (max-width:760px){.skip-walk{bottom:calc(205px + var(--sab))}.joy{bottom:calc(205px + var(--sab));width:100px;height:100px}}
 @media (max-height:520px) and (orientation:landscape){.joy{bottom:12px;left:12px;width:96px;height:96px}.skip-walk{bottom:80px}}
+.ibtn.reward{background:#fff1b8;border-color:var(--gold-d);animation:rewardPulse 2.4s ease-in-out infinite}.ibtn.reward:disabled{animation:none;opacity:.5}
+@keyframes rewardPulse{50%{transform:scale(1.08)}}
+.reward-row{background:#fff6d0;border-color:var(--gold)}

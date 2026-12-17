@@ -208,5 +208,12 @@
   "cant_plant_friend": "Solo puedes plantar en tu propia tierra.",
   "lot_mine": "🏡 Mi granja",
   "err_already_tilled": "Ya está arada.",
-  "feat6_html": "<strong>Tu propio granjero</strong>: pasea por el pueblo, visita la tierra de tus vecinos, ayuda a arar, regar y cosechar, y trabajad codo con codo para ganar un bonus."
+  "feat6_html": "<strong>Tu propio granjero</strong>: pasea por el pueblo, visita la tierra de tus vecinos, ayuda a arar, regar y cosechar, y trabajad codo con codo para ganar un bonus.",
+  "reward_aria": "Mira un anuncio para +20 monedas",
+  "reward_title": "🎬 Monedas gratis",
+  "reward_btn": "Ver anuncio · +20🪙",
+  "reward_left": "Quedan {n} hoy",
+  "reward_got": "¡Gracias por mirarlo! +{n}🪙",
+  "reward_skipped": "Cerraste el anuncio antes de tiempo: esta vez no hay premio.",
+  "err_ad_limit": "Ya usaste todas las recompensas por anuncios de hoy. ¡Vuelve mañana!"
 }
