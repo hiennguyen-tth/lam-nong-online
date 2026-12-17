@@ -15,12 +15,14 @@ def tapping(g, secs):
         g.pg.wait_for_timeout(1500)
         if i % 6 == 0:
             g.press("#nav button[data-panel=shop]")
-            g.pg.wait_for_timeout(400)
-            b = g.pg.locator("#shop .row-btns button:not([disabled])").first
-            if b.count():
-                (b.tap if g.mob else b.click)(); n += 1
-            g.pg.wait_for_timeout(400)
-            g.press("#sheet-close")
+            # the farmer walks to the shop first; the panel opens when they arrive
+            if g.until("!document.getElementById('sheet').hidden && !document.querySelector('#sheet section[data-panel=shop]').hidden", 20):
+                g.pg.wait_for_timeout(300)
+                b = g.pg.locator("#shop .row-btns button:not([disabled])").first
+                if b.count():
+                    (b.tap if g.mob else b.click)(); n += 1
+                g.pg.wait_for_timeout(400)
+                g.press("#sheet-close")
     return n
 
 
