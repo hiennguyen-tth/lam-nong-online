@@ -46,6 +46,26 @@ class WindowLimiter {
   }
   full(key, now = Date.now()) { return (this.m.get(key) || []).filter((t) => now - t < this.w).length >= this.max; }
 }
-// IPv6: gom theo /64 để không né giới hạn bằng cách đổi địa chỉ
-const ipKey = (ip) => (ip.includes(':') && !ip.includes('.') ? ip.split(':').slice(0, 4).join(':') : ip);
-module.exports = { ipKey, validName, validPassword, hashPassword, verifyPassword, newToken, sha, Bucket, WindowLimiter };
+// IPv6 → 8 nhóm 4 chữ số hex (dạng đầy đủ) để mọi cách viết của cùng một địa chỉ cho cùng một khoá.
+// IPv4-mapped (::ffff:1.2.3.4) → IPv4. Trả null nếu không phải IPv6 hợp lệ.
+function expandV6(ip) {
+  let s = String(ip).trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  if (!s.includes(':')) return null;
+  const m4 = /^(.*:)(\d+\.\d+\.\d+\.\d+)$/.exec(s);
+  if (m4) { const o = m4[2].split('.').map(Number); s = m4[1] + ((o[0] << 8) | o[1]).toString(16) + ':' + ((o[2] << 8) | o[3]).toString(16); }
+  const parts = s.split('::'); if (parts.length > 2) return null;
+  const head = parts[0] ? parts[0].split(':') : [], tail = parts.length === 2 && parts[1] ? parts[1].split(':') : [];
+  const fill = parts.length === 2 ? 8 - head.length - tail.length : 0;
+  if (fill < 0 || (parts.length === 1 && head.length !== 8)) return null;
+  const g = [...head, ...Array(fill).fill('0'), ...tail];
+  if (g.length !== 8 || g.some((x) => !/^[0-9a-f]{1,4}$/.test(x))) return null;
+  return g.map((x) => x.padStart(4, '0'));
+}
+// Khoá giới hạn theo IP: IPv4 nguyên địa chỉ; IPv6 gom theo /64 (dạng đầy đủ) để không né giới hạn bằng cách đổi địa chỉ
+function ipKey(ip) {
+  const g = expandV6(ip);
+  if (!g) return String(ip);
+  if (g.slice(0, 6).join(':') === '0000:0000:0000:0000:0000:ffff') return [parseInt(g[6], 16) >> 8, parseInt(g[6], 16) & 255, parseInt(g[7], 16) >> 8, parseInt(g[7], 16) & 255].join('.');
+  return g.slice(0, 4).join(':') + '::/64';
+}
+module.exports = { ipKey, expandV6, validName, validPassword, hashPassword, verifyPassword, newToken, sha, Bucket, WindowLimiter };

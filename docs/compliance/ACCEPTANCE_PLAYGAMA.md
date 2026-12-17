@@ -154,6 +154,22 @@ Notes on the counts:
 | F9 INFO | manifest licence-proof paths | now `portal/playgama/licenses/…` (all exist) | manual check |
 | F10 INFO/RISK | API host; ad after every 3rd sale | unchanged; moderator judgement (documented) | – |
 
+## Re-review (96cabd4): zip ACCEPTED, server code NOT ACCEPTED – server fixes
+
+Server code only (`src/limits.js`, `src/auth.js`, `src/app.js`); the zip contents are unchanged.
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| R1 HIGH | `/api/guest` sent Redis commands for every request, also refused ones; save traffic ~1 HSET / 5 s | all caps checked in RAM first, refused requests send 0 commands; only the global daily counter is counted in Upstash (1 `INCR` per new guest, +1 `PEXPIRE` per day); once Redis says "over", refusals stay in RAM; background save every 30 s with Upstash (dirty players only, one `HSET`); last-seen does not cause extra writes. Budget table in README (worst case ≈ 131k of 500k commands/month) | `test/guest-abuse.test.js` (command counts with a fake Upstash: 2 / 1 / 0 commands, cap kept across restart, 6 actions → 1 HSET, reads → 0) |
+| R2 | README said Upstash "already set" | corrected: live server uses Upstash since 17:48 today (owner, log `store: upstash`); data from before was on the ephemeral disk and is gone; no migration needed | README |
+| R3 | only XP counted as progress | any state change protects a guest (`touched` flag on every successful action, plus a state check for older accounts) | `test/guest-abuse.test.js`; reviewer test now reports "pruned: false" |
+| R4 | last-seen refreshed only hourly | refreshed on every authenticated request in RAM (persisted with normal saves, alone at most once/day) | `test/guest-abuse.test.js`; reviewer test now reports "pruned: false" |
+| R5 | IPv6 textual keys | addresses expanded (incl. `::ffff:` IPv4-mapped, brackets, zone ids) before /64 and /48 grouping | `test/guest-abuse.test.js`; reviewer test now reports 1 key for 40 addresses |
+
+Reviewer's `tests/playgama-review/server_review.test.js` (not edited): 8 passed. Its observation lines changed as
+expected. One line no longer measures a refusal: it pre-fills a per-IP counter in its fake Redis, but per-IP limits are
+RAM-only now, so that request is accepted (200) and costs 1 `INCR`.
+
 ## Not verified / open risks (summary)
 1. Real Playgama platform (ads, pause events, cloud storage, CSP/iframe rules, whether calls to our API host are
    allowed) – needs the cabinet sandbox.
@@ -165,7 +181,8 @@ Notes on the counts:
 5. Multiplayer is the game's own server, not a Bridge module: not declared as a Bridge feature any more (F2), but the
    external calls remain a moderator judgement; the interstitial after every 3rd sale too (F10).
 6. Translation quality of the new strings; AI-assistance judgement (4.3.1).
-7. Guest flooding: caps + pruning are implemented and unit-tested but not deployed; a determined attacker can still use
+7. Guest flooding: caps + pruning are implemented and unit-tested but not deployed; per-IP / per-network / per-minute
+   counters are in RAM and reset on a restart (the global daily cap persists in Upstash); a determined attacker can still use
    up the global daily cap (new players then get offline mode until the next day). Pruning deletes live data once
    deployed (only guests without XP, idle ≥ 7 days / ≥ 1 h when full).
 8. Late Bridge init (after 20 s): the game files load before `initialize()` finished in that case (Required step 2 is

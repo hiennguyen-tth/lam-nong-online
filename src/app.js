@@ -128,7 +128,8 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     if (!p) return null;
     const t = p.tokens.find((x) => x.h === h);
     if (!t || t.exp < now()) return null;
-    if (now() - (p.seen || 0) > 3600_000) { p.seen = now(); dirty.add(p.name); } // lần vào gần nhất (để dọn tài khoản khách bỏ dở)
+    p.seen = now(); // lần vào gần nhất, mỗi yêu cầu (trong RAM; lưu cùng lần ghi bình thường) – review R4
+    if (now() - (p.seenSaved || 0) > 24 * 3600_000) { p.seenSaved = p.seen; dirty.add(p.name); } // tự ghi tối đa 1 lần/ngày
     return p;
   };
   const issueToken = (p) => {
@@ -190,10 +191,14 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   const buffOn = () => now() < village.buffUntil;
   // Dọn tài khoản khách (guest:true) chưa từng có XP và không vào game quá maxIdleMs, để MAX_PLAYERS không bị lấp đầy.
   // Không đụng tới tài khoản website, khách đã có tiến trình (XP > 0) hay người đang online.
+  // "Chưa từng chơi": không có hành động nào làm đổi trạng thái (mua, gieo, cuốc, tưới, bán, góp, mở rộng, giúp…) – review R3
+  const untouched = (p) => !p.touched && p.xp === 0 && (p.totalEarned || 0) === 0 && p.coins === C.START_COINS
+    && p.plots.length === C.START_PLOTS && !p.plots.some(Boolean) && !(p.tilled || []).some(Boolean)
+    && !Object.values(p.produce || {}).some(Boolean) && JSON.stringify(p.seeds || {}) === JSON.stringify(C.START_SEEDS);
   function pruneGuests(maxIdleMs) {
     const t = now(), gone = [];
     for (const [name, p] of Object.entries(players)) {
-      if (!p.guest || p.xp > 0 || streams.has(name) || t - (p.seen || p.createdAt || 0) <= maxIdleMs) continue;
+      if (!p.guest || !untouched(p) || streams.has(name) || t - (p.seen || p.createdAt || 0) <= maxIdleMs) continue;
       for (const tk of p.tokens || []) tokenIndex.delete(tk.h);
       if (p.pos && posIndex.get(p.pos.join(',')) === name) posIndex.delete(p.pos.join(','));
       delete players[name]; byLower.delete(name.toLowerCase()); presence.delete(name); dirty.delete(name);
@@ -245,7 +250,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
         { name: 'g:ip:' + ip, windowMs: DAY, max: num('GUEST_PER_IP_DAY'), code: 'register_limit' },
         { name: 'g:net:' + netKey(ip), windowMs: DAY, max: num('GUEST_PER_NET_DAY'), code: 'register_limit' },
         { name: 'g:all:min', windowMs: 60_000, max: num('GUEST_GLOBAL_PER_MIN'), code: 'busy' },
-        { name: 'g:all:day', windowMs: DAY, max: num('GUEST_GLOBAL_PER_DAY'), code: 'busy' },
+        { name: 'g:all:day', windowMs: DAY, max: num('GUEST_GLOBAL_PER_DAY'), code: 'busy', persist: true }, // chỉ luật này đếm trên Redis
       ]);
       if (over) return send(res, over.code === 'busy' ? 503 : 429, { error: over.code });
       const rnd = () => crypto.randomInt(0, 2 ** 32) / 2 ** 32;
@@ -399,7 +404,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
         for (const n of [me.name, co.partner]) { const q = presence.get(n); if (!q || (q.x - farmCenter(owner)[0]) ** 2 + (q.z - farmCenter(owner)[1]) ** 2 > C.AOI_RADIUS ** 2) push(n, 'coop', ev); }
       }
     }
-    if (r.ok) { dirty.add(me.name); pushState(me); }
+    if (r.ok) { me.touched = true; dirty.add(me.name); pushState(me); }
     return r.ok ? { ok: true, ...r, state: E.view(me, t) } : r;
   }
 
@@ -482,8 +487,11 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     try { await store.save({ ...players, __meta: village }, names); } catch (e) { names.forEach((n) => (n === '__meta' ? (metaDirty = true) : dirty.add(n))); console.error('save failed:', e.message); }
     saving = false;
   }
-  const timer = setInterval(flush, 5000); timer.unref();
+  // Ghi nền chỉ những người chơi đã đổi (dirty), gộp vào 1 lệnh HSET mỗi lần. Upstash Free có hạn mức lệnh/tháng nên khi
+  // dùng Upstash mặc định ghi mỗi 30 giây (file: 5 giây); đổi bằng SAVE_INTERVAL_MS. Tắt máy chủ (SIGTERM) vẫn ghi ngay.
+  const saveIntervalMs = Number(env.SAVE_INTERVAL_MS) >= 1000 ? Number(env.SAVE_INTERVAL_MS) : store.kind === 'upstash' ? 30_000 : 5000;
+  const timer = setInterval(flush, saveIntervalMs); timer.unref();
   async function close() { clearInterval(timer); clearInterval(aoiTimer); clearInterval(pruneTimer); for (const s of streams.values()) for (const r of s) r.end(); const closed = new Promise((r) => server.close(r)); if (server.closeAllConnections) server.closeAllConnections(); await closed; saving = false; await flush(); }
-  return { server, flush, close, players, village, presence, pruneGuests };
+  return { server, flush, close, players, village, presence, pruneGuests, saveIntervalMs, counters };
 }
 module.exports = { createApp, buildSecurityHeaders, localize };

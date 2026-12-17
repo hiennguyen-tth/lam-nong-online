@@ -22,7 +22,7 @@ the gamemonetize / gamedistribution / crazygames / generic zips are file-by-file
   nếu không phải tên khách an toàn. Chat tự do từ website không hiện trong bản Playgama.
 * Âm thanh là file thu sẵn (CC0 / CC BY 4.0) + nhạc nền; biểu tượng emoji thay bằng icon SVG (Lucide, ISC).
 * **Việc anh/chị cần làm:** (1) deploy nhánh này lên Render để có `/api/guest` (không bắt buộc nhưng nên, xem dưới);
-  (2) giữ `TRUST_PROXY=1` (đã có trong render.yaml) và đặt Upstash (đã có) để tài khoản khách không mất;
+  (2) giữ `TRUST_PROXY=1` (đã có trong render.yaml) và Upstash: máy chủ live dùng Upstash từ 17:48 ngày 2026-12-17 (log `store: upstash`); dữ liệu trước giờ đó nằm trên đĩa tạm của Render và đã mất, không cần chuyển dữ liệu;
   (3) **không cần** đặt `FRAME_ANCESTORS` cho bản zip; (4) cân nhắc gói trả phí của Render (xem "Độ tin cậy máy chủ");
   (5) tải zip lên Playgama, khai báo 12 ngôn ngữ nhưng **không** tick "multiplayer"/leaderboard/sign-in của Bridge
   (làng chung chạy trên máy chủ riêng, không phải module multiplayer của Bridge – mục tự kiểm 10 sẽ đánh trượt nếu khai
@@ -160,10 +160,27 @@ external links, so `isExternalLinksAllowed` never needs to be consulted), the CD
 |---|---|---|
 | CORS for the zip (hosted on Playgama's domain) | **No change** | `/api/*`, `/api/stream` (SSE) and `/healthz` already send `Access-Control-Allow-Origin: *` and answer preflights (`Content-Type, Authorization`). Tested cross-origin (archive and API on different origins) in Chromium. |
 | `FRAME_ANCESTORS` | **Not needed for the zip** | The zip's page is served by Playgama, not by our server; our server only answers API/SSE calls, and `frame-ancestors` / `X-Frame-Options` on API responses do not affect `fetch`/`EventSource`. Only set it if you ever embed the *website URL* in an iframe on a portal. |
-| `POST /api/guest` (this branch, `src/app.js`, `src/limits.js`, `src/game/names.js`) | Recommended | Deploy this branch's server code. Without it the build still works via `/api/register`, but limited to **5 new players per IP per day** (schools, mobile carriers and Playgama's reviewers often share an IP); after that players get offline mode. Limits on `/api/guest` (all env vars, defaults in `src/game/config.js`): `GUEST_PER_IP_DAY` 30 per IPv4 / IPv6 /64, `GUEST_PER_NET_DAY` 100 per IPv4 /24 / IPv6 /48, `GUEST_GLOBAL_PER_MIN` 30 and `GUEST_GLOBAL_PER_DAY` 1500 for the whole server, plus the existing 10/min auth limit. The counters are kept in Upstash Redis when it is configured (they survive restarts), otherwise in RAM. Website registration may no longer use a name in the guest format (`SunnyCarrot1234`), so such names always come from the generator. Unit tests: `test/guest.test.js`, `test/guest-abuse.test.js`. |
+| `POST /api/guest` (this branch, `src/app.js`, `src/limits.js`, `src/game/names.js`) | Recommended | Deploy this branch's server code. Without it the build still works via `/api/register`, but limited to **5 new players per IP per day** (schools, mobile carriers and Playgama's reviewers often share an IP); after that players get offline mode. Limits on `/api/guest` (all env vars, defaults in `src/game/config.js`): `GUEST_PER_IP_DAY` 30 per IPv4 / IPv6 /64, `GUEST_PER_NET_DAY` 100 per IPv4 /24 / IPv6 /48, `GUEST_GLOBAL_PER_MIN` 30 and `GUEST_GLOBAL_PER_DAY` 1500 for the whole server, plus the existing 10/min auth limit. Limits are checked in RAM; only the global daily counter is also counted in Upstash (it survives restarts) – see the command budget below. IPv6 addresses are expanded before grouping, so every textual form of one /64 or /48 counts as one. Website registration may no longer use a name in the guest format (`SunnyCarrot1234`), so such names always come from the generator. Unit tests: `test/guest.test.js`, `test/guest-abuse.test.js`. |
 | `TRUST_PROXY=1` | Keep (already in render.yaml) | Otherwise all players share Render's proxy IP and the per-IP limits hit everyone at once. |
-| Upstash (`UPSTASH_REDIS_REST_URL/TOKEN`) | Keep (already set per DEPLOY.md) | Without it, Render's ephemeral disk loses accounts on every restart/spin-down; the client then silently creates a new guest (farm progress lost). |
-| Guest pruning + `MAX_PLAYERS` (5000) | Automatic after deploy | The server deletes guest accounts (`guest: true`) that never earned any XP and were not seen for `GUEST_PRUNE_DAYS` (7) days – at start and every 6 h – and, when the server is full, those idle for more than `GUEST_PRUNE_FULL_HOURS` (1) before refusing a new player. Website accounts, guests with progress and online players are never pruned (`test/guest-abuse.test.js`). **This deletes data in the live database once deployed** – change the env vars if you want other thresholds. With the global daily cap (1500) a flood cannot fill 5000 places in one day; a determined attacker can still use up the daily cap, after which new players get offline mode until the next day. |
+| Upstash (`UPSTASH_REDIS_REST_URL/TOKEN`) | **Configured on the live server since 2026-12-17 17:48** (owner; the server log shows `store: upstash`) | Accounts are now kept across restarts. Everything saved **before 17:48** went to the file store on Render's ephemeral disk and is gone (it was lost at the restart anyway); no migration is needed now. Upstash Free allows 500,000 commands per month – see the command budget below. |
+| Guest pruning + `MAX_PLAYERS` (5000) | Automatic after deploy | The server deletes guest accounts (`guest: true`) that never changed anything (no purchase, planting, tilling, watering, sale, donation, expansion or help; 0 XP, start coins and seeds) and were not seen (any authenticated request) for `GUEST_PRUNE_DAYS` (7) days – at start and every 6 h – and, when the server is full, those idle for more than `GUEST_PRUNE_FULL_HOURS` (1) before refusing a new player. Website accounts, guests with progress and online players are never pruned (`test/guest-abuse.test.js`). **This deletes data in the live database once deployed** – change the env vars if you want other thresholds. With the global daily cap (1500) a flood cannot fill 5000 places in one day; a determined attacker can still use up the daily cap, after which new players get offline mode until the next day. |
+
+### Upstash command budget (Free: 500,000 commands / month)
+
+What the server sends to Upstash with this branch's code (counted with a fake Upstash in `test/guest-abuse.test.js`):
+
+| Source | Commands | Worst case / month |
+|---|---|---|
+| New guest (`POST /api/guest`) | 1 `INCR` on the global daily counter (+1 `PEXPIRE` for the first guest of the day). Per-IP, per-network and per-minute limits are checked **in RAM first**; a refused request sends **0** commands, and once Redis reports the daily cap is reached the refusals are answered from RAM too. | at the global cap of 1,500 guests/day: ~1,501/day ≈ **45k** |
+| Saving progress | Only changed players, in one `HSET` (one per 50 changed players) every **30 s** while anyone changes something (was every 5 s; `SAVE_INTERVAL_MS` to change; the file store keeps 5 s). Last-seen is kept in RAM and written with those saves, or on its own at most once a day per player. | someone playing 24/7: 2,880/day ≈ **86k** (the old 5 s interval: ≈ 518k, over the quota) |
+| Start-up | 1 `HGETALL` per (re)start | negligible |
+| Guest pruning | 1 `HDEL` per 50 deleted guests, every 6 h at most | negligible |
+| Logins, game actions, chat, positions, SSE | 0 (kept in RAM) | 0 |
+
+Worst case total ≈ **131k/month** (about a quarter of the Free quota) even with an attacker saturating the guest cap and
+continuous play. Trade-off: a crash (not a normal stop/redeploy, which saves at once) can lose up to 30 s of progress.
+If Upstash ever answers "max requests limit exceeded", saves fail for everyone until the next month: watch the usage
+page in the Upstash console. Estimates were not measured against the real Upstash service.
 
 ## Server reliability (honest recommendation)
 
