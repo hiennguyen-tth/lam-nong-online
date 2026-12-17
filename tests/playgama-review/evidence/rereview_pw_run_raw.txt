@@ -1,0 +1,202 @@
+=== fresh
+PASS desktop: game UI hidden while the Bridge initializes
+PASS desktop: Play with real click -> in the game without any registration
+PASS desktop: guest name is a generated safe name (GreenLamb3787)
+PASS desktop: no text/password inputs anywhere in the page
+PASS desktop: game_ready sent exactly once
+PASS desktop: game_ready after initialize, with game visible and no loader
+PASS desktop: loading progress reported and 100 before game_ready
+PASS desktop: no Bridge API used before initialize()
+PASS desktop: exactly one storage.get at start
+PASS desktop: no game file requested before the Bridge initialized
+PASS desktop: real input on plot 0 plants on the server
+PASS desktop: hint mentions mouse/keyboard wording
+PASS desktop: joystick (touch control) hidden
+PASS desktop: Esc does nothing (panel stays open)
+PASS desktop: privacy dialog has a close control
+PASS desktop: no emoji / unmapped icons / keyboard words on screen (text, ::before/::after, list markers, attrs, svg text)
+PASS desktop: page never touched Web Storage / cookies / IndexedDB
+PASS desktop: no OscillatorNode created
+PASS desktop: recorded audio loaded from the archive
+PASS desktop: no requests outside archive + game API
+PASS desktop: page scroll impossible
+PASS desktop: 0 console errors / page errors
+PASS phone: game UI hidden while the Bridge initializes
+PASS phone: Play with real tap -> in the game without any registration
+PASS phone: guest name is a generated safe name (RainyKitten2326)
+PASS phone: no text/password inputs anywhere in the page
+PASS phone: game_ready sent exactly once
+PASS phone: game_ready after initialize, with game visible and no loader
+PASS phone: loading progress reported and 100 before game_ready
+PASS phone: no Bridge API used before initialize()
+PASS phone: exactly one storage.get at start
+PASS phone: no game file requested before the Bridge initialized
+PASS phone: real input on plot 0 plants on the server
+PASS phone: no keyboard/mouse words visible in the game
+PASS phone: joystick shown
+PASS phone: Esc does nothing (panel stays open)
+PASS phone: privacy dialog has a close control
+PASS phone: no emoji / unmapped icons / keyboard words on screen (text, ::before/::after, list markers, attrs, svg text)
+PASS phone: page never touched Web Storage / cookies / IndexedDB
+PASS phone: no OscillatorNode created
+PASS phone: recorded audio loaded from the archive
+PASS phone: no requests outside archive + game API
+PASS phone: page scroll impossible
+PASS phone: 0 console errors / page errors
+=== fresh done in 73s
+=== realbridge
+OBS  SDK overlay removed 5.6 s after game_ready; removed: True
+PASS real Bridge 2.5.3: Play -> game, online
+PASS real Bridge: game_ready sent exactly once
+PASS real Bridge: one storage.get
+PASS real Bridge: no console errors / page errors
+PASS real Bridge: no requests outside archive + API
+=== realbridge done in 11s
+=== ads
+PASS ads: ~25 s of plain play + panels requests no ad
+PASS ads: neighbour listed in Friends with a Visit button
+PASS ads: still no ad while visiting
+PASS ads: 'Back to my farm' (natural break) -> one interstitial
+PASS ads: 3D scene frozen while the ad is open
+PASS ads: audio reason 'ad' active while the ad is open
+PASS ads: scene animates again after 'closed'
+PASS ads: audio reason cleared after 'closed'
+PASS ads: exactly one interstitial for one break
+PASS rewarded adapter: granted only for opened->rewarded->closed
+PASS ads: no rewarded/'watch ad' button in the UI
+PASS ads: no console errors
+=== ads done in 68s
+=== audio
+PASS audio: isAudioEnabled=false at start -> muted reason present
+PASS audio: game's own sound toggle cannot unmute while platform audio is off
+PASS audio: AUDIO_STATE_CHANGED(true) clears the mute
+PASS pause: PAUSE_STATE_CHANGED(true) freezes the scene and mutes
+PASS pause: resume clears
+=== audio done in 10s
+=== lateinit
+PASS init retry: first initialize() rejected, retried, game playable
+PASS init retry: game_ready exactly once
+PASS init retry: one storage.get
+PASS init retry: no Bridge API before initialize resolved
+FAIL late init: title appears only after the 20 s start limit (not before)  -- 35.30000000074506
+PASS late init: no game_ready before the Bridge is initialized
+FAIL lateinit: scenario crashed  -- TimeoutError('Locator.wait_for: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator("#pg-play").first to be visible\n    34 × locator resolved to hidden <button id="pg-play" type="button" data-i18n="pg_play" class="btn big gold">▶ Play</button>\n')
+=== lateinit done in 21s
+=== lateinit
+PASS init retry: first initialize() rejected, retried, game playable
+PASS init retry: game_ready exactly once
+PASS init retry: one storage.get
+PASS init retry: no Bridge API before initialize resolved
+PASS late init: game hidden while the Bridge has not answered (0 s and 10 s), shown after the 20 s limit
+PASS late init: no game_ready before the Bridge is initialized
+PASS late init: game playable before the Bridge finished
+PASS late init: game_ready sent exactly once after the late initialize
+PASS late init: no Bridge API used before initialize resolved
+PASS late init: save written to Bridge storage after the late initialize (session progress kept)
+PASS late init: platform language applied after the late initialize
+PASS late init: no page errors
+=== lateinit done in 37s
+=== storage
+PASS storage offline: 70 actions in 60 s -> 1 storage.set (<= 4)
+PASS storage offline: something was saved to Bridge storage
+PASS storage offline: farm comes back after reload (from Bridge storage)
+PASS storage online: 70 actions in 60 s -> 1 storage.set (<= 4)
+PASS storage online: something was saved to Bridge storage
+=== storage done in 132s
+=== inject
+PASS inject: website account with an unsafe name registered by HTTP
+PASS inject: website cannot register a guest-format name (HappyPony1488)
+PASS inject: website cannot register any guest-format name (HappyPony2345)
+PASS inject: unsafe website name never shown (all panels, labels, attributes, en+vi)
+PASS inject: free chat text never shown
+PASS inject: unsafe name is displayed masked ('Farmer #nnnn')
+PASS inject: preset phrase from the website player is shown
+PASS inject: look-alike website name 'happypony1488' never shown
+PASS emoji: online list items have no emoji list marker (CSS list-style)
+PASS inject: no page errors
+=== inject done in 59s
+=== mid
+PASS mid: start online
+PASS mid: action while server down shows a message (no crash)
+PASS mid: UI still responds (panel opens) while the server is down
+PASS mid: after the server returns, real taps reach the server again
+PASS mid: event stream reconnected (another player's phrase arrives live after the restart)
+PASS mid: no page errors / unexpected console errors
+=== mid done in 33s
+=== down
+PASS server down: title shows a status message, not a dead screen
+PASS server down: 'Play offline' appears within 15 s
+PASS server down: Play offline -> game
+PASS offline: real tap plants (local engine)
+PASS offline: badge visible
+PASS server back: 'Connect to the village' switches online without reload
+PASS server back: online name is safe
+PASS server down: no errors besides the refused connections
+=== down done in 19s
+=== guest
+PASS guest: 10/min auth limit applies to /api/guest (11th+ -> 429)
+PASS guest: client cannot choose the guest name
+PASS guest: GET /api/guest not served as guest creation
+FAIL guest: 40 distinct /64s -> 40 accounts (per-IP limit only; no global cap besides MAX_PLAYERS)  -- 18
+FAIL guest: IPv6 addresses grouped per /64  -- (503, {'error': 'busy'})
+=== guest done in 1s
+=== nowebgl
+PASS no-WebGL: no WebGL warning text on the start screen (1.4.6)
+PASS no-WebGL: game_ready sent once (title interactive)
+PASS no-WebGL: Play -> 2D game works
+PASS no-WebGL: real tap on a 2D plot reaches the server
+PASS no-WebGL: no WebGL warning text during the game
+=== nowebgl done in 5s
+=== guest
+PASS guest: 10/min auth limit applies to /api/guest (11th+ -> 429)
+PASS guest: client cannot choose the guest name
+PASS guest: GET /api/guest not served as guest creation
+PASS guest (F4 fix): 40 rapid requests from 40 distinct /64s -> at most 30 accounts (global per-minute cap), rest 503 busy / 429
+=== guest done in 1s
+=== square
+PASS square700: HUD / nav / seed bar inside the screen
+PASS square700: HUD and nav do not overlap
+PASS square700: no page scroll
+PASS phone320: HUD / nav / seed bar inside the screen
+PASS phone320: HUD and nav do not overlap
+PASS phone320: no page scroll
+=== square done in 42s
+=== lang
+PASS lang vi: title in its language ('▶\nChơi')
+PASS lang vi: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS 360x640 phone: own farmer name in the HUD shown in full (not cut with an ellipsis)
+PASS lang vi: no raw i18n keys visible
+PASS lang vi: no untranslated English UI words
+PASS lang ja: title in its language ('▶\nプレイ')
+PASS lang ja: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS lang ja: no raw i18n keys visible
+PASS lang ja: no untranslated English UI words
+PASS lang th: title in its language ('▶\nเล่น')
+PASS lang th: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS lang th: no raw i18n keys visible
+PASS lang th: no untranslated English UI words
+PASS lang ru: title in its language ('▶\nИграть')
+PASS lang ru: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS lang ru: no raw i18n keys visible
+PASS lang ru: no untranslated English UI words
+PASS lang de: title in its language ('▶\nSpielen')
+PASS lang de: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS lang de: no raw i18n keys visible
+PASS lang de: no untranslated English UI words
+PASS lang ko: title in its language ('▶\n플레이')
+PASS lang ko: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS lang ko: no raw i18n keys visible
+PASS lang ko: no untranslated English UI words
+PASS lang zh: title in its language ('▶\n开始游戏')
+PASS lang zh: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS lang zh: no raw i18n keys visible
+PASS lang pt: title in its language ('▶\nJogar')
+PASS lang pt: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS lang pt: no raw i18n keys visible
+PASS lang ar: title in English (fallback) ('▶\nPlay')
+PASS lang ar: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS lang ar: no raw i18n keys visible
+PASS lang xx: title in English (fallback) ('▶\nPlay')
+PASS lang xx: no translated text outside the 360x640 screen / clipped (game + 6 panels)
+PASS lang xx: no raw i18n keys visible
+=== lang done in 297s

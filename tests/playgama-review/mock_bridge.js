@@ -22,6 +22,8 @@
     get isInitialized() { return initialized; },
     initialize: function () {
       log('initialize');
+      rec.initCalls = (rec.initCalls || 0) + 1;
+      if (rec.initCalls <= (cfg.initFail || 0)) return new Promise(function (r, j) { setTimeout(function () { log('initialize-rejected'); j(new Error('mock init failure')); }, 50); });
       return new Promise(function (r) { setTimeout(function () { initialized = true; log('initialized'); r(); }, cfg.initDelay || 30); });
     },
     setGameLoadingProgress: function (p) { guard('progress'); log('progress', p); },

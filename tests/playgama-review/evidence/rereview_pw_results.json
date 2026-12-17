@@ -1,0 +1,803 @@
+[
+ {
+  "check": "desktop: game UI hidden while the Bridge initializes",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: Play with real click -> in the game without any registration",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: guest name is a generated safe name (GreenLamb3787)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: no text/password inputs anywhere in the page",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: game_ready sent exactly once",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: game_ready after initialize, with game visible and no loader",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: loading progress reported and 100 before game_ready",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: no Bridge API used before initialize()",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: exactly one storage.get at start",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: no game file requested before the Bridge initialized",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: real input on plot 0 plants on the server",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: hint mentions mouse/keyboard wording",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: joystick (touch control) hidden",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: Esc does nothing (panel stays open)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: privacy dialog has a close control",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: no emoji / unmapped icons / keyboard words on screen (text, ::before/::after, list markers, attrs, svg text)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: page never touched Web Storage / cookies / IndexedDB",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: no OscillatorNode created",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: recorded audio loaded from the archive",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: no requests outside archive + game API",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: page scroll impossible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "desktop: 0 console errors / page errors",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: game UI hidden while the Bridge initializes",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: Play with real tap -> in the game without any registration",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: guest name is a generated safe name (RainyKitten2326)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: no text/password inputs anywhere in the page",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: game_ready sent exactly once",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: game_ready after initialize, with game visible and no loader",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: loading progress reported and 100 before game_ready",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: no Bridge API used before initialize()",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: exactly one storage.get at start",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: no game file requested before the Bridge initialized",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: real input on plot 0 plants on the server",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: no keyboard/mouse words visible in the game",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: joystick shown",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: Esc does nothing (panel stays open)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: privacy dialog has a close control",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: no emoji / unmapped icons / keyboard words on screen (text, ::before/::after, list markers, attrs, svg text)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: page never touched Web Storage / cookies / IndexedDB",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: no OscillatorNode created",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: recorded audio loaded from the archive",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: no requests outside archive + game API",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: page scroll impossible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone: 0 console errors / page errors",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "real Bridge: OBSERVATION seconds from game_ready to the SDK's own loading overlay being removed",
+  "ok": true,
+  "detail": 5.6,
+  "observation": true
+ },
+ {
+  "check": "real Bridge 2.5.3: Play -> game, online",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "real Bridge: game_ready sent exactly once",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "real Bridge: one storage.get",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "real Bridge: no console errors / page errors",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "real Bridge: no requests outside archive + API",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: ~25 s of plain play + panels requests no ad",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: neighbour listed in Friends with a Visit button",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: still no ad while visiting",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: 'Back to my farm' (natural break) -> one interstitial",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: 3D scene frozen while the ad is open",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: audio reason 'ad' active while the ad is open",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: scene animates again after 'closed'",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: audio reason cleared after 'closed'",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: exactly one interstitial for one break",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "rewarded adapter: granted only for opened->rewarded->closed",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: no rewarded/'watch ad' button in the UI",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ads: no console errors",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "audio: isAudioEnabled=false at start -> muted reason present",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "audio: game's own sound toggle cannot unmute while platform audio is off",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "audio: AUDIO_STATE_CHANGED(true) clears the mute",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "pause: PAUSE_STATE_CHANGED(true) freezes the scene and mutes",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "pause: resume clears",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "init retry: first initialize() rejected, retried, game playable",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "init retry: game_ready exactly once",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "init retry: one storage.get",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "init retry: no Bridge API before initialize resolved",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "late init: game hidden while the Bridge has not answered (0 s and 10 s), shown after the 20 s limit",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "late init: no game_ready before the Bridge is initialized",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "late init: game playable before the Bridge finished",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "late init: game_ready sent exactly once after the late initialize",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "late init: no Bridge API used before initialize resolved",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "late init: save written to Bridge storage after the late initialize (session progress kept)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "late init: platform language applied after the late initialize",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "late init: no page errors",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "storage offline: 70 actions in 60 s -> 1 storage.set (<= 4)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "storage offline: something was saved to Bridge storage",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "storage offline: farm comes back after reload (from Bridge storage)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "storage online: 70 actions in 60 s -> 1 storage.set (<= 4)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "storage online: something was saved to Bridge storage",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "inject: website account with an unsafe name registered by HTTP",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "inject: website cannot register a guest-format name (HappyPony1488)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "inject: website cannot register any guest-format name (HappyPony2345)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "inject: unsafe website name never shown (all panels, labels, attributes, en+vi)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "inject: free chat text never shown",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "inject: unsafe name is displayed masked ('Farmer #nnnn')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "inject: preset phrase from the website player is shown",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "inject: look-alike website name 'happypony1488' never shown",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "emoji: online list items have no emoji list marker (CSS list-style)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "inject: no page errors",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "mid: start online",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "mid: action while server down shows a message (no crash)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "mid: UI still responds (panel opens) while the server is down",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "mid: after the server returns, real taps reach the server again",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "mid: event stream reconnected (another player's phrase arrives live after the restart)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "mid: no page errors / unexpected console errors",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "server down: title shows a status message, not a dead screen",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "server down: 'Play offline' appears within 15 s",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "server down: Play offline -> game",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "offline: real tap plants (local engine)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "offline: badge visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "server back: 'Connect to the village' switches online without reload",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "server back: online name is safe",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "server down: no errors besides the refused connections",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "no-WebGL: no WebGL warning text on the start screen (1.4.6)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "no-WebGL: game_ready sent once (title interactive)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "no-WebGL: Play -> 2D game works",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "no-WebGL: real tap on a 2D plot reaches the server",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "no-WebGL: no WebGL warning text during the game",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "guest: 10/min auth limit applies to /api/guest (11th+ -> 429)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "guest: client cannot choose the guest name",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "guest: GET /api/guest not served as guest creation",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "guest (F4 fix): 40 rapid requests from 40 distinct /64s -> at most 30 accounts (global per-minute cap), rest 503 busy / 429",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "square700: HUD / nav / seed bar inside the screen",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "square700: HUD and nav do not overlap",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "square700: no page scroll",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone320: HUD / nav / seed bar inside the screen",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone320: HUD and nav do not overlap",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "phone320: no page scroll",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang vi: title in its language ('▶\\nChơi')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang vi: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "360x640 phone: own farmer name in the HUD shown in full (not cut with an ellipsis)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang vi: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang vi: no untranslated English UI words",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ja: title in its language ('▶\\nプレイ')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ja: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ja: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ja: no untranslated English UI words",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang th: title in its language ('▶\\nเล่น')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang th: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang th: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang th: no untranslated English UI words",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ru: title in its language ('▶\\nИграть')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ru: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ru: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ru: no untranslated English UI words",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang de: title in its language ('▶\\nSpielen')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang de: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang de: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang de: no untranslated English UI words",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ko: title in its language ('▶\\n플레이')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ko: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ko: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ko: no untranslated English UI words",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang zh: title in its language ('▶\\n开始游戏')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang zh: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang zh: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang pt: title in its language ('▶\\nJogar')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang pt: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang pt: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ar: title in English (fallback) ('▶\\nPlay')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ar: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang ar: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang xx: title in English (fallback) ('▶\\nPlay')",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang xx: no translated text outside the 360x640 screen / clipped (game + 6 panels)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "lang xx: no raw i18n keys visible",
+  "ok": true,
+  "detail": ""
+ }
+]

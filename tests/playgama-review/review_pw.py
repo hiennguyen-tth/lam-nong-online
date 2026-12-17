@@ -566,6 +566,10 @@ def sc_injection(pw, api):
     tok = r.get("token")
     check("inject: website account with an unsafe name registered by HTTP", st == 200 and tok, (st, r))
     st2, r2 = api.call("/api/register", {"name": "HappyPony1488", "password": "password123"}, ip="10.200.0.2")
+    check("inject: website cannot register a guest-format name (HappyPony1488)", st2 == 400, (st2, r2))
+    st3, r3 = api.call("/api/register", {"name": "HappyPony2345", "password": "password123"}, ip="10.200.0.3")
+    check("inject: website cannot register any guest-format name (HappyPony2345)", st3 == 400, (st3, r3))
+    st2, r2 = api.call("/api/register", {"name": "happypony1488", "password": "password123"}, ip="10.200.0.4")
     tok2 = r2.get("token")
     # make the bad player visible everywhere: chat (free + phrase), silo donation, leaderboard, online list, near farm
     api.call("/api/action", {"type": "chat", "text": FREE}, token=tok)
@@ -607,9 +611,7 @@ def sc_injection(pw, api):
         masked = re.findall(r"(Farmer|Nông dân) #\d{4}", alltext)
         check("inject: unsafe name is displayed masked ('Farmer #nnnn')", bool(masked), alltext[:500])
         check("inject: preset phrase from the website player is shown", "Hello!" in seen.get("chat", "") or "Xin chào" in alltext, seen.get("chat", "")[:300])
-        RESULTS.append({"check": "inject: OBSERVATION name 'HappyPony1488' chosen freely on the website (safe pattern + chosen digits) is shown unmasked", "ok": True,
-                        "detail": "shown" if "HappyPony1488" in alltext else "not shown", "observation": True})
-        print("OBS  HappyPony1488 (website-registered, digits chosen by the user) shown unmasked:", "HappyPony1488" in alltext)
+        check("inject: look-alike website name 'happypony1488' never shown", "happypony1488" not in alltext.lower(), [k for k, v in seen.items() if "happypony1488" in v.lower()])
         # emoji markers in the online list with other players online
         g.press("#nav button[data-panel=friends]") if g.ev("document.getElementById('sheet').hidden") else None
         g.ev("(()=>{const s=document.querySelector('.lang-sel');s.value='en';s.dispatchEvent(new Event('change',{bubbles:true}))})()")
@@ -635,14 +637,14 @@ def sc_guest_abuse(pw, api):
     check("guest: client cannot choose the guest name", st == 200 and SAFE.match(r.get("name", "")) and r["name"] != "Shitfarmer_y", r)
     st, r = api.call("/api/guest", None, ip="10.99.1.3", method="GET")
     check("guest: GET /api/guest not served as guest creation", st != 200 or "token" not in r, (st, r))
-    # daily per-IP limit (default 30): spread over time is not possible here; check with many calls separated by IP v6 /64
-    names = set()
+    # re-review (F4 fix): many /64s are no longer enough - global 30/min (and /48 100/day) caps apply
+    names, codes = set(), []
     for i in range(40):
         st, r = api.call("/api/guest", {}, ip=f"2001:db8:1:{i:x}::1")
+        codes.append(st)
         if st == 200: names.add(r["name"])
-    check("guest: 40 distinct /64s -> 40 accounts (per-IP limit only; no global cap besides MAX_PLAYERS)", len(names) == 40, len(names))
-    st, r = api.call("/api/guest", {}, ip="2001:db8:1:0::99")  # same /64 as an earlier one
-    check("guest: IPv6 addresses grouped per /64", st == 200, (st, r))
+    check("guest (F4 fix): 40 rapid requests from 40 distinct /64s -> at most 30 accounts (global per-minute cap), rest 503 busy / 429",
+          len(names) <= 30 and all(c in (200, 429, 503) for c in codes) and any(c in (429, 503) for c in codes), (len(names), codes))
 
 
 def sc_nowebgl(pw, api):
@@ -692,9 +694,47 @@ def sc_square(pw, api):
             g.close()
 
 
+def sc_lateinit(pw, api):
+    """F8: initialize() rejected once (retry) and initialize() slower than the 20 s start limit (late Bridge)."""
+    g = G(pw, "initretry", cfg={"initFail": 1}).open()
+    try:
+        ok = g.play()
+        c = g.calls()
+        check("init retry: first initialize() rejected, retried, game playable", ok and sum(1 for x in c if x["what"] == "initialize") >= 2 and any(x["what"] == "initialized" for x in c), [x["what"] for x in c][:12])
+        r = [x for x in c if x["what"] == "sendMessage" and x["arg"]["m"] == "game_ready"]
+        check("init retry: game_ready exactly once", len(r) == 1, r)
+        check("init retry: one storage.get", len(g.calls("storage.get")) == 1)
+        check("init retry: no Bridge API before initialize resolved", not g.calls("CALL-BEFORE-INIT"), g.calls("CALL-BEFORE-INIT"))
+    finally:
+        g.close()
+    g = G(pw, "initlate", cfg={"initDelay": 26000, "lang": "de"}).open()
+    try:
+        early = g.pg.locator("#pg-play").is_visible()
+        g.pg.wait_for_timeout(10000)
+        mid = g.pg.locator("#pg-play").is_visible()
+        g.pg.locator("#pg-play").wait_for(state="visible", timeout=45000)
+        t_vis = g.ev("performance.now()")
+        check("late init: game hidden while the Bridge has not answered (0 s and 10 s), shown after the 20 s limit", not early and not mid and t_vis >= 19500, (early, mid, t_vis))
+        check("late init: no game_ready before the Bridge is initialized", not [x for x in g.calls("sendMessage")])
+        ok = g.play()
+        check("late init: game playable before the Bridge finished", ok)
+        g.pg.wait_for_timeout(1500); g.tap_plot(0); g.pg.wait_for_timeout(1500)
+        g.until("window.__mock.calls.some(c=>c.what==='initialized')", 30)
+        g.pg.wait_for_timeout(2000)
+        c = g.calls()
+        r = [x for x in c if x["what"] == "sendMessage" and x["arg"]["m"] == "game_ready"]
+        check("late init: game_ready sent exactly once after the late initialize", len(r) == 1 and r[0]["t"] > next(x["t"] for x in c if x["what"] == "initialized"), r)
+        check("late init: no Bridge API used before initialize resolved", not g.calls("CALL-BEFORE-INIT"), g.calls("CALL-BEFORE-INIT"))
+        check("late init: save written to Bridge storage after the late initialize (session progress kept)", len(g.calls("storage.set")) >= 1 and bool((g.ev("window.__mock.store") or {}).get("fvo")), g.calls("storage.set"))
+        check("late init: platform language applied after the late initialize", g.until("document.getElementById('nav').innerText.includes('Laden')", 10), g.ev("document.getElementById('nav').innerText"))
+        check("late init: no page errors", not g.pageerrors, g.pageerrors)
+    finally:
+        g.close()
+
+
 STOP = threading.Event()
 SCEN = {"fresh": sc_fresh, "realbridge": sc_real_bridge, "ads": sc_ads, "audio": sc_pause_audio, "storage": sc_storage,
-        "inject": sc_injection, "lang": sc_lang, "mid": sc_midsession, "down": sc_server_down, "guest": sc_guest_abuse, "nowebgl": sc_nowebgl, "square": sc_square}
+        "inject": sc_injection, "lang": sc_lang, "mid": sc_midsession, "down": sc_server_down, "guest": sc_guest_abuse, "nowebgl": sc_nowebgl, "square": sc_square, "lateinit": sc_lateinit}
 
 
 def main():

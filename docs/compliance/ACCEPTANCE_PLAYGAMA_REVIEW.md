@@ -175,3 +175,91 @@ Status values:
 * opengameart.org byte identity of the GitHub mirror music files (licence pages confirmed CC0; files not compared).
 * Long-run behaviour: the 90 s auto-offline window (the builder's test covers it; I did not rerun it separately) and
   `GUEST_PER_IP_DAY` exhaustion (unit-tested by the builder only).
+
+---
+
+# Re-review of 8448d65/cb779db (2026-12-17)
+
+Same reviewer, same rules: I trusted nothing in the builder's report, changed no builder code, and pushed or deployed
+nothing. New reviewer tests:
+
+* `tests/playgama-review/server_review.test.js` (8 node tests): pruning, Upstash command counts, IPv6 keys, names,
+  migration.
+* `review_pw.py` was extended:
+  * new `lateinit` scenario (F8);
+  * F1 checks now cover the `::marker` and `list-style` of the online list;
+  * F5 checks look-alike and guest-format website names;
+  * F4 expectations were updated to the new caps.
+
+Evidence files are named `evidence/rereview_*`.
+
+## Verdict
+
+* **Playgama zip (`dist/farm-village-playgama.zip`): ACCEPTED.** F1, F2, F3, F5, F6, F7, F8 and F9 are fixed and I
+  verified each one myself. I found no regressions in the rest of the Playgama requirements.
+* **Server code on this branch, if deployed with Upstash Free (500k commands/month): NOT ACCEPTED as-is.** See R1:
+  one script on one IP can use most of the monthly quota. Once the quota is gone, every save fails for every
+  player. Fix R1 before the owner deploys this server code onto the Upstash Free database. R2 also has to be
+  understood before switching from the file store to Upstash.
+* **Overall: NOT ACCEPTED until R1 is fixed.** The zip itself needs no further change. R1 is server-side only, and
+  the zip keeps working against the current live server.
+
+## Fix verification (my own evidence)
+
+| Old | Status | Evidence |
+|---|---|---|
+| F1 emoji list marker | **FIXED** | The build rewrites the rule to `ul.list{list-style:none}`, and `#online li::before` draws a CSS dot. rv:fresh (desktop + phone) and rv:inject emoji scans, including `::marker` and `list-style-type`: PASS. Screenshot `evidence/rereview_online_list_dot.png`. `pg-scan` now rejects emoji in CSS. |
+| F2 multiplayer declaration | **FIXED (docs)** | `docs/playgama/README.md:27-28,191-200` now says not to declare the Bridge multiplayer, leaderboards, IAP or sign-in, and to ask Playgama support first if you want to. |
+| F3 WebGL notice | **FIXED** | rv:nowebgl: no WebGL text on the start screen or in the game. `game_ready` is sent once, and the 2D game works with real taps. The build asserts that `T('no3d')` is gone. |
+| F4 guest flood | **MITIGATED** | Caps now apply per IP or /64 (30/day), per /24 or /48 (100/day), globally (30/min, 1500/day), and also on Redis. The 10/min limit is unchanged. rv:guest: 40 rapid requests from 40 /64s → at most 30 accounts, the rest 503/429. Idle 0-XP guests are pruned (7 days; 1 h when the server is full). The new problems are R1 and R3–R6. |
+| F5 free digits | **FIXED** | `BAD_NUM` (14, 18, 28, 69, 88, 109, 311, 420, 666, 911, 1312) is never generated and always masked. `/api/register` refuses guest-format names (`HappyPony1488` and `HappyPony2345` → 400). The look-alike `happypony1488` is masked in the client (rv:inject). |
+| F6 HUD name ellipsis | **FIXED** | rv:lang at 360×640: own name shown in full. rv:square at 320×568: HUD inside the screen, no overlap. |
+| F7 flaky harness | **FIXED** | `pglib.Server.stop` waits 15 s, then kills. The server's `close()` now calls `closeAllConnections()`. My full `run_all.sh`: overall PASS. |
+| F8 Bridge init fail/slow | **FIXED** | rv:lateinit: one rejected `initialize()` → retried, `game_ready` once, one `storage.get`. With `initialize()` taking 26 s, the game stays hidden at 0 s and at 10 s and is shown after the 20 s limit, with no Bridge call before init. `game_ready` is sent once after the late init, the session's save is written after it, and the platform language (de) is applied. 0 page errors. |
+| F9 manifest proof paths | **FIXED** | All `proof` paths in `portal/playgama/audio/manifest.json` exist. |
+
+Other checks, all done by me:
+
+* The rebuilt zip is content-identical to `dist/farm-village-playgama.zip` (55 files).
+* The Bridge file is still npm 2.5.3 (`8b96f22e…`). The audio files are unchanged from the first review (provenance
+  stays valid).
+* The only URLs are the API host and the SVG namespace.
+* No oscillator, localStorage or Esc usage.
+* `public/` is unchanged versus `4134c84`, and the other 4 portal targets are identical (`targets_unchanged`).
+
+## New findings (server code)
+
+| # | Severity | Finding | Evidence | Location |
+|---|---|---|---|---|
+| R1 | **HIGH** | **`/api/guest` turns unauthenticated requests into Upstash commands, with no in-memory gate.** `Counters.hit` always sends `INCR` (plus `PEXPIRE` on the first hit of a window) to Redis, even after the in-memory count is already over the limit. `take()` checks the per-IP rule first, so a rejected request still costs one command. **Measured:** 8 commands for a successful guest and 1 for a request rejected at the per-IP rule. **Estimate:** one IPv4 address looping at the 10/min auth limit gives about 10 `INCR`/min = 14,400/day ≈ **432k/month** after its first 30 guests, which is 86% of the 500k Free quota from a single trivial script. Two such IPs (or rotating /64s, which each get their own 10/min) exceed it. When the quota is exceeded, Upstash answers `ERR max requests limit exceeded` (upstash.com troubleshooting page, read 2026-12-17). `store.save` then fails for **all** players: progress stays only in RAM and is lost at the next Render restart. Legitimate volume at the global cap (1500 guests/day × up to 8 commands) can also reach about 360k/month. **Fix:** consult Redis only while the local count is under `max`, check global caps in memory first, and do not count rejected requests remotely. | `server_review.test.js` "Upstash: commands per…" (fake Upstash counting commands) | `src/limits.js:7-17`, `src/store.js:38-42`, `src/app.js:244-249` |
+| R2 | MEDIUM (deployment) | **Switching the live server from the file store to Upstash does not migrate any data.** `makeStore` uses Upstash as soon as its env vars are set, and `load()` reads only the Upstash hash. Nothing imports an existing `players.json` (tested). A Render deploy also starts on a fresh ephemeral disk, so any website accounts and the village silo on the current live server (since its last restart) are gone after this deploy either way. Also, `docs/playgama/README.md:25,165` says Upstash is "already set", which the coordinator reports is not true for the live server. The owner should be told, and if the accounts matter, export `data/players.json` from the running instance first and import it with HSET (no script is provided). The baseline write load is pre-existing: about one `HSET` per 5 s while anyone is acting, so 24/7 activity alone would be about 518k/month. It counts against the same quota as R1. | `server_review.test.js` "migration…" | `src/store.js:55-57`, `docs/playgama/README.md:25,165` |
+| R3 | LOW | **Pruning treats only XP as "progress".** A guest who bought seeds and planted (coins spent, crops in the ground) but has 0 XP is deleted after 7 idle days, or after 1 idle hour when the server is full. Website accounts (no `guest` flag), guests with XP > 0 and guests with an open event stream were never pruned in my tests (including a year idle and `pruneGuests(0)`/`(-1)`). | `server_review.test.js` (observation: pruned = true) | `src/app.js:193-209` |
+| R4 | LOW | **In server-full mode, an active guest can be pruned.** If the guest has no event stream, it can be deleted seconds after its last action, because `seen` is only refreshed when it is more than 1 h old and the full-mode threshold is also 1 h. Normal Playgama clients hold a stream, which protects them. | `server_review.test.js` (observation: pruned = true) | `src/app.js:131`, `:240` |
+| R5 | LOW | **IPv6 keys use the textual form, not the expanded address.** Each address in `2001:db8::x` (a /64 whose 3rd and 4th groups are 0) gets its own per-IP key: 40 addresses → 40 keys, which bypasses both the 10/min and the 30/day per-/64 limits. One /64 of `2001:db8:abcd:0::` maps to 2 keys, and one /48 maps to 2 net keys. The global caps still bounded it (30 created). Fix: expand the address before grouping. | `server_review.test.js` IPv6 test | `src/auth.js:50` (`ipKey`), `src/limits.js:25-28` (`netKey`) |
+| R6 | INFO | **The global guest caps (30/min, 1500/day) can be used up by an attacker.** New Playgama players then get `busy` and go to offline mode for the rest of the window. This is a bounded, deliberate trade-off; the website is not affected. Note also that the `/api/register` refusal of guest-format names shows website users the generic "invalid name" message. | code | `src/app.js:222,244-249` |
+| R7 | INFO | **When the Bridge never answers, the game starts without it after 20 s.** This is deliberate and only happens on failure (self-check 12 "appears before the Bridge" is a moderator call in that case). | rv:lateinit | `portal/playgama/boot.js` |
+
+## Real counts (this re-review)
+
+* Builder `bash tests/playgama/run_all.sh`: **overall PASS**.
+  * Browser suites: pg_smoke 123, pg_offline 20, pg_ads 15, pg_storage 7, pg_names_chat 12, pg_lang 39,
+    pg_real_bridge 20, pg_oldserver 7, pg_bridge_init 16. Total **259 passed / 0 failed**.
+  * `npm test` inside it: **68 passed / 0 failed**. This is the builder's 60 plus my 8 `server_review` tests, because
+    `node --test` also picks up `tests/playgama-review/*.test.js`.
+  * The run was started before a session restart. I checked that it was still running and making progress, and let
+    it finish rather than start a second copy.
+  * Summary: `evidence/rereview_builder_run_all_summary.txt`.
+* My `review_pw.py` (13 scenarios, Chromium, real input, package and API on different origins): **159 passed /
+  0 failed**.
+  * It ran in 5 foreground groups. Two harness bugs of mine were fixed and those scenarios re-run: the `lateinit`
+    visibility check, and the guest expectations updated to the new caps.
+  * Files: `evidence/rereview_pw_results.json`, `evidence/rereview_pw_run_raw.txt`. The raw log also contains the
+    pre-fix harness failures.
+* `server_review.test.js`: **8 passed / 0 failed**. 4 of them document observations (R1, R3, R4, R5).
+
+## Still not verified
+
+* The real Playgama platform, real devices and non-Chromium browsers.
+* The real Upstash service: I counted commands against my own REST stand-in, not real Upstash.
+* The actual live data or traffic volume: the estimates above are worst cases and per-attacker figures.
+* Hidden-tab audio, translation quality, and the music mirror's byte identity (unchanged from the first review).
