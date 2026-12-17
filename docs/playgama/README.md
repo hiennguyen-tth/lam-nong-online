@@ -24,7 +24,10 @@ the gamemonetize / gamedistribution / crazygames / generic zips are file-by-file
 * **Việc anh/chị cần làm:** (1) deploy nhánh này lên Render để có `/api/guest` (không bắt buộc nhưng nên, xem dưới);
   (2) giữ `TRUST_PROXY=1` (đã có trong render.yaml) và đặt Upstash (đã có) để tài khoản khách không mất;
   (3) **không cần** đặt `FRAME_ANCESTORS` cho bản zip; (4) cân nhắc gói trả phí của Render (xem "Độ tin cậy máy chủ");
-  (5) tải zip lên Playgama, khai báo multiplayer + 12 ngôn ngữ, thử trong sandbox của Playgama (mục "Upload").
+  (5) tải zip lên Playgama, khai báo 12 ngôn ngữ nhưng **không** tick "multiplayer"/leaderboard/sign-in của Bridge
+  (làng chung chạy trên máy chủ riêng, không phải module multiplayer của Bridge – mục tự kiểm 10 sẽ đánh trượt nếu khai
+  báo); ghi rõ trong phần mô tả rằng game kết nối máy chủ riêng cho làng chung và có chế độ chơi một mình ngoại tuyến
+  (mẫu câu ở mục "Upload"); rồi thử trong sandbox của Playgama.
 
 ## Build
 
@@ -55,6 +58,14 @@ The Playwright tests need `pip install playwright` and Chromium (`python3 -m pla
 * `device.type` decides touch vs desktop (html class `pg-touch` / `pg-desktop`): joystick only on touch devices,
   device-specific hint texts ("Click a plot" / "W A S D or the arrow keys" on desktop, touch wording on phones/tablets).
 * Esc is swallowed before any game handler (the website closes panels with Esc; that handler is removed in this build).
+* `initialize()` failing or slow: retried (3 attempts: now, +3 s, +10 s). If it has not succeeded after 20 s (or all
+  attempts failed) the game starts anyway and keeps progress in memory; if it succeeds later, the platform values are
+  applied, the save is read and merged (this session's keys win), writing starts, the ad/pause/audio events are hooked
+  and `game_ready` is sent then (once). Tested in `pg_bridge_init.py`.
+* No WebGL: the game silently uses its 2D view – the website's "This device can't run 3D (WebGL)…" notice is removed
+  in this build (1.4.6).
+* Small phones: the HUD is rearranged below 560/420/340 px wide so the player's own name is never cut off (tested at
+  320 and 360 px with the widest generated names and a 5-digit coin count).
 
 ### No registration (1.2.1–1.2.3) – guest accounts
 * The sign-in form, password field and log-out button are removed. The title card has **Play**, a status line,
@@ -86,7 +97,11 @@ The Playwright tests need `pip install playwright` and Chromium (`python3 -m pla
   fixed English phrase (website players see that text); the Playgama client shows a chat line **only** if its text is
   exactly one of these phrases, translated into the UI language. Free text written on the website never appears.
 * **Names**: guest names are built only from the fixed word lists in `src/game/names.js` (24 adjectives × 24 nouns +
-  2–4 digits; a unit test checks all 576 combinations against a list of offensive substrings). Any other name (chosen on
+  2–4 server-generated digits; a unit test checks all 576 combinations against a list of offensive substrings). Digit
+  groups used as hate / sexual / drug codes (14, 18, 28, 69, 88, 109, 311, 420, 666, 911, 1312, so also 1488) are never
+  generated, and a name containing them is masked. After the server update, the website refuses names in the guest
+  format, so an unmasked name was made by the generator (names registered on the website before that, in the guest
+  format and without a blocked number, would still show). Any other name (chosen on
   the website) is displayed as "Farmer #1234" (translated, stable per name) in every place a name appears: 3D name tags,
   farm signs, online list, leaderboard, silo contributors, chat, visit bar, event toasts. Server free-text event
   messages are never shown (only known event codes, translated).
@@ -122,6 +137,10 @@ The Playwright tests need `pip install playwright` and Chromium (`python3 -m pla
   in `vendor/lucide/LICENSE`) + 3 crop icons drawn for this project (tomato, corn, pumpkin). Mapping:
   `portal/playgama/icon-map.json` → `icons.json` (`node portal/playgama/make-icons.js <lucide-static dir>`).
 * Emoji in `title` / `aria-label` / `placeholder` attributes are removed. The game draws no canvas text.
+* CSS cannot be fixed at runtime, so the build patches the one emoji in the website's CSS (`ul.list{list-style:"🟢 "}`,
+  the online-list marker) to `list-style:none`, and `pg.css` draws a green dot instead. `pg-scan` fails the build on any
+  emoji/symbol in shipped CSS (comments excluded) or a list-style set from JS; the browser scans check `::before`,
+  `::after`, `::marker` content and computed `list-style-type`/`list-style-image` of every visible element.
 
 ### Storage (3.2.x, Required step 4)
 * The game's `localStorage` is rewritten to `PGStore`: one Bridge key `fvo` (JSON), one `storage.get` at start, writes
@@ -141,10 +160,10 @@ external links, so `isExternalLinksAllowed` never needs to be consulted), the CD
 |---|---|---|
 | CORS for the zip (hosted on Playgama's domain) | **No change** | `/api/*`, `/api/stream` (SSE) and `/healthz` already send `Access-Control-Allow-Origin: *` and answer preflights (`Content-Type, Authorization`). Tested cross-origin (archive and API on different origins) in Chromium. |
 | `FRAME_ANCESTORS` | **Not needed for the zip** | The zip's page is served by Playgama, not by our server; our server only answers API/SSE calls, and `frame-ancestors` / `X-Frame-Options` on API responses do not affect `fetch`/`EventSource`. Only set it if you ever embed the *website URL* in an iframe on a portal. |
-| `POST /api/guest` (this branch, `src/app.js`, `src/game/names.js`) | Recommended | Deploy this branch's server code. Without it the build still works via `/api/register`, but limited to **5 new players per IP per day** (schools, mobile carriers and Playgama's reviewers often share an IP); after that players get offline mode. `/api/guest` allows `GUEST_PER_IP_DAY` (default 30, env var) plus the existing 10/min auth limit. Unit tests: `test/guest.test.js`. |
+| `POST /api/guest` (this branch, `src/app.js`, `src/limits.js`, `src/game/names.js`) | Recommended | Deploy this branch's server code. Without it the build still works via `/api/register`, but limited to **5 new players per IP per day** (schools, mobile carriers and Playgama's reviewers often share an IP); after that players get offline mode. Limits on `/api/guest` (all env vars, defaults in `src/game/config.js`): `GUEST_PER_IP_DAY` 30 per IPv4 / IPv6 /64, `GUEST_PER_NET_DAY` 100 per IPv4 /24 / IPv6 /48, `GUEST_GLOBAL_PER_MIN` 30 and `GUEST_GLOBAL_PER_DAY` 1500 for the whole server, plus the existing 10/min auth limit. The counters are kept in Upstash Redis when it is configured (they survive restarts), otherwise in RAM. Website registration may no longer use a name in the guest format (`SunnyCarrot1234`), so such names always come from the generator. Unit tests: `test/guest.test.js`, `test/guest-abuse.test.js`. |
 | `TRUST_PROXY=1` | Keep (already in render.yaml) | Otherwise all players share Render's proxy IP and the per-IP limits hit everyone at once. |
 | Upstash (`UPSTASH_REDIS_REST_URL/TOKEN`) | Keep (already set per DEPLOY.md) | Without it, Render's ephemeral disk loses accounts on every restart/spin-down; the client then silently creates a new guest (farm progress lost). |
-| `MAX_PLAYERS` (5000, `src/game/config.js`) | Watch | Every new Playgama player is a new account. If Playgama brings traffic, 5000 can fill up; then new guests get `server_full` → offline mode. Consider raising it and/or pruning inactive guest accounts (accounts have `guest: true`) – not implemented here because it deletes live data. |
+| Guest pruning + `MAX_PLAYERS` (5000) | Automatic after deploy | The server deletes guest accounts (`guest: true`) that never earned any XP and were not seen for `GUEST_PRUNE_DAYS` (7) days – at start and every 6 h – and, when the server is full, those idle for more than `GUEST_PRUNE_FULL_HOURS` (1) before refusing a new player. Website accounts, guests with progress and online players are never pruned (`test/guest-abuse.test.js`). **This deletes data in the live database once deployed** – change the env vars if you want other thresholds. With the global daily cap (1500) a flood cannot fill 5000 places in one day; a determined attacker can still use up the daily cap, after which new players get offline mode until the next day. |
 
 ## Server reliability (honest recommendation)
 
@@ -168,13 +187,17 @@ when they run out; Render says Free instances are not for production.
 1. `bash scripts/build-portal.sh playgama` (optionally `bash tests/playgama/run_all.sh`; summary in
    `dist/qc/playgama/logs/summary.txt`). Upload `dist/farm-village-playgama.zip` in the Playgama developer cabinet.
 2. Publication request: title **Farm Village Online** (the in-game logo shows this title in every language in this
-   build); **multiplayer: yes** (shared village, visiting/helping, preset chat) – the feature is in the game and easy to
-   find; languages: the 12 (en, vi, es, pt-BR, id, fr, de, ru, ja, ko, zh-CN, th); mobile + desktop; both orientations;
-   no in-app purchases, no leaderboards via Bridge (the game's own Friends panel shows a village ranking from its own
-   server – mention it; see risks), no sign-in.
-3. Mention in the request that the game talks to **its own game server** (`lam-nong-online.onrender.com`) for
-   multiplayer and falls back to an offline single-player mode when external calls are not allowed or the server is
-   unreachable.
+   build); languages: the 12 (en, vi, es, pt-BR, id, fr, de, ru, ja, ko, zh-CN, th); mobile + desktop; both
+   orientations. **Do not tick / declare the Bridge features multiplayer, leaderboards, in-app purchases or sign-in.**
+   Self-check item 10 flags a declared feature that is "not built on the Bridge"; the shared village is the game's own
+   server, not the Bridge `multiplayer` module, so declaring "multiplayer" would invite exactly that rejection.
+   (If you want to declare multiplayer anyway, ask Playgama support first and keep their written answer.)
+3. Say it honestly in the **description / notes for moderators** instead, e.g.: "Farm Village Online is a farming game.
+   It connects to its own game server (lam-nong-online.onrender.com) for a shared village: other players' farms, help
+   watering, a village silo, a village ranking and chat with preset phrases only (no free text; player names are
+   generated or masked). No account or sign-in is needed (automatic guest farm). If the platform does not allow
+   external calls, or the server is unreachable, the game runs as an offline single-player farm saved with Bridge
+   storage." Do not call it a Bridge multiplayer/leaderboard feature.
 4. In the cabinet's sandbox, on a phone and a desktop: press Play (online), plant/water/harvest, sell 3 times or visit
    a neighbour and come back (interstitial), switch tabs (sound stops), mute from the platform. These real-platform
    checks could not be done here.
@@ -194,6 +217,7 @@ when they run out; Render says Free instances are not for production.
 | `pg_names_chat.py` | website player with an unsafe name + free text: never shown (all panels, 3D labels, Vietnamese UI), phrases both ways |
 | `pg_lang.py` | 12 languages from `platform.language`, browser language ignored, unknown → English, no raw keys/emoji |
 | `pg_real_bridge.py` | unmodified Bridge 2.5.3 (its mock platform): init first, game_ready once, one storage.get, guest play, farm back after reload, hidden tab |
+| `pg_bridge_init.py` | initialize() rejects once (retry), resolves after 25 s (game starts at 20 s, late game_ready/storage/events), never resolves, fails 3 times |
 | `pg_oldserver.py` | against the base commit's server (live today, no `/api/guest`): register fallback, safe name, farm back after reload, 6th player from one IP → offline with the right message |
 
 ## Known limits / not verified

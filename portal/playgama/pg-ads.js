@@ -16,7 +16,8 @@
 // Rewarded (2.2.x): rewarded(reason) resolves true ONLY when the state 'rewarded' arrived for that request and the
 // request ended 'closed'; failed / skipped / no 'opened' / timeout -> false. The current game has NO rewarded offer
 // (nothing in the game calls it); the function is kept for the shared PortalAds API and is tested at adapter level.
-// game_ready (Required step 6): loadingDone() sends it ONCE (pg-net.js calls it when the title screen is interactive).
+// game_ready (Required step 6): loadingDone() sends it ONCE (pg-net.js calls it when the title screen is interactive);
+// if the Bridge was not initialized yet, it is sent as soon as initialize() succeeds (event 'pg:bridge-ready').
 (function () {
   'use strict';
   var log = window.__pgLog = window.__pgLog || [];
@@ -48,21 +49,34 @@
     else if (s === 'rewarded') { if (cur) cur.rewarded = true; }
     else if (s === 'closed' || s === 'failed') { if (cur) { cur.open = false; cur.end(s); } pauseR('ad', false); }
   }
+  var wantReady = false;
+  function attach() { // hook the Bridge's ad / pause / audio events (once)
+    if (B || !window.bridge) return !!B;
+    B = window.bridge;
+    var E = B.EVENT_NAME || {};
+    try { B.advertisement.on(E.INTERSTITIAL_STATE_CHANGED, onInter); } catch (e) { log.push('on-inter-failed'); }
+    try { B.advertisement.on(E.REWARDED_STATE_CHANGED, onReward); } catch (e) { log.push('on-reward-failed'); }
+    try { B.platform.on(E.PAUSE_STATE_CHANGED, function (v) { log.push('platform-pause:' + !!v); pauseR('platform', !!v); }); } catch (e) { log.push('on-pause-failed'); }
+    try { B.platform.on(E.AUDIO_STATE_CHANGED, function (v) { log.push('platform-audio:' + !!v); muteR(!v); }); } catch (e) { log.push('on-audio-failed'); }
+    try { if (B.platform.isAudioEnabled === false) muteR(true); } catch (e) { /* */ }
+    try { interOk = !!B.advertisement.isInterstitialSupported; } catch (e) { interOk = false; }
+    try { rewOk = !!B.advertisement.isRewardedSupported; } catch (e) { rewOk = false; }
+    log.push('ads:bridge:interstitial=' + interOk + ':rewarded=' + rewOk);
+    return true;
+  }
+  function sendReady() {
+    if (readySent || !wantReady || !B) return;
+    readySent = true;
+    try { B.setGameLoadingProgress(100); } catch (e) { /* optional */ }
+    try { B.platform.sendMessage('game_ready'); log.push('game_ready'); } catch (e) { log.push('game_ready-failed'); }
+  }
   var ready = Promise.resolve(window.__pgBoot).then(function (ok) {
-    B = ok && window.bridge ? window.bridge : null;
-    if (B) {
-      var E = B.EVENT_NAME || {};
-      try { B.advertisement.on(E.INTERSTITIAL_STATE_CHANGED, onInter); } catch (e) { log.push('on-inter-failed'); }
-      try { B.advertisement.on(E.REWARDED_STATE_CHANGED, onReward); } catch (e) { log.push('on-reward-failed'); }
-      try { B.platform.on(E.PAUSE_STATE_CHANGED, function (v) { log.push('platform-pause:' + !!v); pauseR('platform', !!v); }); } catch (e) { log.push('on-pause-failed'); }
-      try { B.platform.on(E.AUDIO_STATE_CHANGED, function (v) { log.push('platform-audio:' + !!v); muteR(!v); }); } catch (e) { log.push('on-audio-failed'); }
-      try { if (B.platform.isAudioEnabled === false) muteR(true); } catch (e) { /* */ }
-      try { interOk = !!B.advertisement.isInterstitialSupported; } catch (e) { interOk = false; }
-      try { rewOk = !!B.advertisement.isRewardedSupported; } catch (e) { rewOk = false; }
-    }
-    log.push('ads:' + (B ? 'bridge' : 'no-bridge') + ':interstitial=' + interOk + ':rewarded=' + rewOk);
-    return !!B;
+    if (ok) return attach();
+    log.push('ads:no-bridge-yet');
+    return false;
   }).catch(function () { return false; });
+  // initialize() succeeded after the 20 s start limit (boot.js): hook the Bridge now; game_ready if the title is up
+  window.addEventListener('pg:bridge-ready', function () { if (attach()) { log.push('ads:bridge-late'); sendReady(); } });
   var vis = function () { pauseR('hidden', document.visibilityState === 'hidden'); };
   document.addEventListener('visibilitychange', vis);
   vis();
@@ -71,12 +85,8 @@
     target: 'playgama',
     init: function (h) { hooks = { pause: (h && h.pause) || function () {}, resume: (h && h.resume) || function () {} }; hooked = true; apply(); },
     loadingDone: function () {
-      if (readySent) return; readySent = true;
-      ready.then(function (ok) {
-        if (!ok) { log.push('game_ready:no-bridge'); return; }
-        try { B.setGameLoadingProgress(100); } catch (e) { /* optional */ }
-        try { B.platform.sendMessage('game_ready'); log.push('game_ready'); } catch (e) { log.push('game_ready-failed'); }
-      });
+      if (wantReady) return; wantReady = true;
+      ready.then(function (ok) { if (ok) sendReady(); else log.push('game_ready:waiting-for-bridge'); });
     },
     gameplayStart: function () {}, gameplayStop: function () {},
     rewardedSupported: function () { return rewOk; },

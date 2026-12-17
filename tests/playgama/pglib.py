@@ -9,7 +9,7 @@
   and reported as a violation.
 * bridge='mock': vendor/playgama-bridge/playgama-bridge.js (a file in the archive) is answered with MOCK, a recording
   window.bridge with the documented v2 API. Query parameters: pgmode (ad outcome), pgdev (device.type), pglang
-  (platform.language), pgaudio=0 (isAudioEnabled false), pgrw=0 (no rewarded), pgext=0 (isExternalCallsSupported false).
+  (platform.language), pginit=slow|fail1|failall|never (initialize outcome), pgaudio=0 (isAudioEnabled false), pgrw=0 (no rewarded), pgext=0 (isExternalCallsSupported false).
   Storage lives in window.name (survives reloads of the same tab, never Web Storage).
 * bridge='real': the vendored, unmodified Bridge 2.5.3 runs (its built-in 'mock' platform on 127.0.0.1).
 * Each browser context gets its own X-Forwarded-For address (server started with TRUST_PROXY_HOPS=1), so the server's
@@ -52,7 +52,10 @@ var run=function(kind){var m=M(),hold=window.__pgHold||400,EV=kind==='rewarded'?
 ad.showInterstitial=function(){need('showInterstitial');run('interstitial')};
 ad.showRewarded=function(){need('showRewarded');run('rewarded')};
 window.bridge={EVENT_NAME:E,
- initialize:function(){L('initialize');return new Promise(function(r){setTimeout(function(){inited=true;L('initialize:resolved');r()},50)})},
+ initialize:function(){L('initialize');var md=q.get('pginit')||'';window.__pgInitN=(window.__pgInitN||0)+1;var n=window.__pgInitN;
+  return new Promise(function(r,j){if(md==='never')return;if(md==='fail1'&&n===1){setTimeout(function(){L('initialize:rejected');j(new Error('init failed'))},50);return}
+  if(md==='failall'){setTimeout(function(){L('initialize:rejected');j(new Error('init failed'))},50);return}
+  setTimeout(function(){inited=true;L('initialize:resolved');r()},md==='slow'?25000:50)})},
  get isInitialized(){return inited},
  setGameLoadingProgress:function(p){need('setGameLoadingProgress');L('progress:'+p)},
  platform:{id:'playgama',language:q.get('pglang')||'en',isAudioEnabled:q.get('pgaudio')!=='0',isExternalLinksAllowed:false,isExternalCallsSupported:q.get('pgext')!=='0',payload:null,
@@ -85,7 +88,8 @@ VISIBLE = r"""(()=>{const E=/(?:[\u2190-\u21FF\u2300-\u23FF\u25A0-\u25FF\u2600-\
 const vis=e=>{for(let x=e;x&&x!==document.documentElement;x=x.parentElement){const c=getComputedStyle(x);if(c.display==='none'||c.visibility==='hidden'||x.hidden)return false;if(x.classList&&x.classList.contains('pgi-t'))return false}const r=e.getClientRects();return r.length>0&&r[0].width>1};
 const out={text:'',emoji:[],placeholderIcons:0};const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
 for(let n=w.nextNode();n;n=w.nextNode()){if(!n.data.trim()||!n.parentElement||['SCRIPT','STYLE'].includes(n.parentElement.nodeName))continue;if(!vis(n.parentElement))continue;out.text+=n.data+' ';const m=n.data.match(E);if(m)out.emoji.push(n.data.trim().slice(0,40))}
-document.querySelectorAll('*').forEach(e=>{for(const p of ['::before','::after']){const c=getComputedStyle(e,p).content;if(c&&c!=='none'&&c!=='normal'&&E.test(c)&&vis(e))out.emoji.push('css '+p+' '+c)}});
+document.querySelectorAll('*').forEach(e=>{for(const p of ['::before','::after','::marker']){const c=getComputedStyle(e,p).content;if(c&&c!=='none'&&c!=='normal'&&E.test(c)&&vis(e))out.emoji.push('css '+p+' '+c)}
+ const cs=getComputedStyle(e);if(cs.display==='list-item'&&vis(e)){const t=cs.listStyleType||'';if(E.test(t))out.emoji.push('css list-style-type '+t);if(cs.listStyleImage&&cs.listStyleImage!=='none')out.emoji.push('css list-style-image '+cs.listStyleImage.slice(0,60))}});
 document.querySelectorAll('.pgi-x').forEach(e=>{if(vis(e))out.placeholderIcons++});
 document.querySelectorAll('[title],[placeholder],option').forEach(e=>{const v=(e.getAttribute('title')||'')+(e.getAttribute('placeholder')||'')+(e.nodeName==='OPTION'?e.textContent:'');if(E.test(v))out.emoji.push('attr '+v.slice(0,40))});
 return out})()"""
@@ -172,8 +176,15 @@ class Server:
             return {"status": e.code, **json.loads(e.read() or b"{}")}
 
     def stop(self):
+        # SIGTERM -> the server ends SSE streams, closes all connections and saves; if it is not gone within 15 s it is
+        # killed (an unclean stop of a test server must not crash the test run)
         if self.proc:
-            self.proc.terminate(); self.proc.wait(5); self.proc = None
+            self.proc.terminate()
+            try:
+                self.proc.wait(15)
+            except subprocess.TimeoutExpired:
+                self.proc.kill(); self.proc.wait(10)
+            self.proc = None
         shutil.rmtree(self.data, ignore_errors=True)
 
 

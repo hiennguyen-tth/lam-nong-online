@@ -34,6 +34,13 @@ function upstashStore(url, token) {
       for (let i = 0; i < (arr || []).length; i += 2) out[arr[i]] = JSON.parse(arr[i + 1]);
       return out;
     },
+    // bộ đếm giới hạn dùng chung qua các lần khởi động lại (src/limits.js)
+    async incr(key, ttlMs) {
+      const n = await call(['INCR', key]);
+      if (Number(n) === 1) await call(['PEXPIRE', key, String(Math.max(1000, Math.round(ttlMs)))]);
+      return Number(n);
+    },
+    async remove(names) { for (let i = 0; i < names.length; i += 50) await call(['HDEL', 'players', ...names.slice(i, i + 50)]); },
     async save(all, dirtyNames) {
       for (let i = 0; i < dirtyNames.length; i += 50) {
         const cmd = ['HSET', 'players'];
@@ -48,4 +55,4 @@ function makeStore(env = process.env) {
   if (env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) return upstashStore(env.UPSTASH_REDIS_REST_URL, env.UPSTASH_REDIS_REST_TOKEN);
   return fileStore(env.DATA_DIR || path.join(__dirname, '..', 'data'));
 }
-module.exports = { makeStore, fileStore };
+module.exports = { makeStore, fileStore, upstashStore };

@@ -93,7 +93,11 @@ function patchGame(src) {
   boot();
 `, F);
   src = repRe(src, /  if \(!GC\.portal && 'serviceWorker' in navigator[^\n]*\n/, '', F); // no service worker in portal builds
-  for (const bad of ['createOscillator', 'AudioContext', 'localStorage', 'Escape', 'logout()']) if (src.includes(bad)) throw new Error('build-playgama: game.js still contains ' + bad);
+  // 1.4.6: no WebGL / engine warning – without WebGL the 2D view is used silently
+  src = rep(src, "const l = $('loader'); l.hidden = !!st;\n    l.removeAttribute('data-i18n'); l.dataset.i18n = 'no3d'; l.textContent = T('no3d'); if (st) renderFarm2d();",
+    "const l = $('loader'); l.hidden = true; if (st) renderFarm2d();", F);
+  src = rep(src, "    if (use2d) $('loader').textContent = T('no3d');\n", '', F);
+  for (const bad of ['createOscillator', 'AudioContext', 'localStorage', 'Escape', 'logout()', "T('no3d')"]) if (src.includes(bad)) throw new Error('build-playgama: game.js still contains ' + bad);
   return src;
 }
 
@@ -221,6 +225,7 @@ module.exports = function buildPlaygama(out, { apiBase }) {
   }
   // 5. game code patches
   fs.writeFileSync(path.join(out, 'game.js'), patchGame(read(path.join(out, 'game.js'))));
+  fs.writeFileSync(path.join(out, 'style.css'), rep(read(path.join(out, 'style.css')), 'ul.list{list-style:"🟢 "}', 'ul.list{list-style:none;padding-left:.2rem}', 'style.css'));
   fs.writeFileSync(path.join(out, 'i18n.js'), patchI18n(read(path.join(out, 'i18n.js'))));
   fs.writeFileSync(path.join(out, 'farm3d.js'), patchFarm3d(read(path.join(out, 'farm3d.js'))));
   const boot = read(path.join(PG, 'boot.js')).split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n'); // comments: see portal/playgama/boot.js

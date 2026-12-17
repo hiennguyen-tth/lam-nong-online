@@ -21,7 +21,13 @@ module.exports = {
   OWNER_XP: 1,              // thưởng chủ vườn khi được giúp
   HELP_DAILY_CAP: 30,       // trần thưởng mỗi ngày (UTC) cho người giúp, và riêng cho chủ vườn
   REGISTER_PER_IP_DAY: 5,
-  GUEST_PER_IP_DAY: 30,     // tài khoản khách (/api/guest, bản build Playgama) mỗi IP mỗi ngày; đổi bằng biến GUEST_PER_IP_DAY
+  // Tài khoản khách (/api/guest, bản build Playgama). Đổi bằng biến môi trường cùng tên.
+  GUEST_PER_IP_DAY: 30,        // mỗi IPv4 / mỗi IPv6 /64
+  GUEST_PER_NET_DAY: 100,      // mỗi IPv4 /24 / mỗi IPv6 /48
+  GUEST_GLOBAL_PER_MIN: 30,    // toàn máy chủ mỗi phút
+  GUEST_GLOBAL_PER_DAY: 1500,  // toàn máy chủ mỗi ngày
+  GUEST_PRUNE_DAYS: 7,         // xoá tài khoản khách chưa từng có XP, không vào game quá 7 ngày (chạy lúc khởi động + mỗi 6 giờ)
+  GUEST_PRUNE_FULL_HOURS: 1,   // khi máy chủ đầy (MAX_PLAYERS): xoá khách chưa có XP, không vào game quá 1 giờ
   HELP_MIN_AGE_MS: 3600_000,   // chống nick ảo: người giúp phải có tài khoản >1h và đã tự kiếm >=20 xu mới được thưởng
   HELP_MIN_EARNED: 20,
   MAX_QTY: 99,

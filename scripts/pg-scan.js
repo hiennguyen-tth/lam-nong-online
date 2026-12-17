@@ -12,6 +12,9 @@ const BRIDGE_SHA256 = '8b96f22ebdd984d57f799b1b8c3bd0f7e4d934e0796608ba9e2b3e45d
 const TEXT = /\.(html|js|css|json|svg|webmanifest|xml)$/;
 const SKIP = (f) => f === BRIDGE || f.startsWith('vendor/three-') || /(^|\/)(LICENSE|VERSION\.txt|CREDITS\.txt)$|\.txt$/.test(f);
 const BAD_TOKENS = ['googlesyndication', 'adsbygoogle', 'google-analytics', 'googletagmanager', 'gtag(', 'doubleclick', 'gamemonetize', 'gamedistribution', 'crazygames', 'bridge.playgama.com', 'facebook.com', 'twitter.com', 'youtube.com'];
+// pictographic / emoji-like code points (same ranges as the reviewer's scan): never allowed in CSS (list markers,
+// ::before/::after content…) – pg-ui.js can only replace emoji in DOM text, not in style sheets (review F1)
+const PICT = /[\u00A9\u00AE\u2122\u2139\u2190-\u21FF\u2300-\u23FF\u24C2\u25A0-\u25FF\u2600-\u27BF\u2900-\u297F\u2B00-\u2BFF\u3030\u303D\u3297\u3299\uFE0F\u200D]|[\uD83C-\uD83E][\uDC00-\uDFFF]/;
 const BAD_CODE = ['localStorage', 'sessionStorage', 'indexedDB', 'document.cookie', 'createOscillator', 'createPeriodicWave', 'serviceWorker.register', 'new WebSocket'];
 
 function list(dir, pre = '') {
@@ -51,6 +54,9 @@ function scanDir(dir, { apiHost } = {}) {
     }
     for (const t of BAD_TOKENS) if (s.includes(t)) errors.push(`${f}: forbidden token ${t}`);
     for (const t of BAD_CODE) if (s.includes(t)) errors.push(`${f}: forbidden code ${t}`);
+    const css = ( /\.css$/.test(f) ? s : f === 'index.html' ? (s.match(/<style\b[\s\S]*?<\/style>|\sstyle="[^"]*"/g) || []).join('\n') : '').replace(/\/\*[\s\S]*?\*\//g, ''); // comments are not rendered
+    for (const line of css.split('\n')) { const m = PICT.exec(line); if (m) errors.push(`${f}: emoji / symbol in CSS (U+${m[0].codePointAt(0).toString(16).toUpperCase()}): ${line.trim().slice(0, 80)}`); }
+    if (/\.js$/.test(f)) for (const m of s.matchAll(/(list-?style[\w-]*|content|\.textContent\s*=\s*['"]\s*$)\s*[:=]\s*(['"`])([^'"`\n]*)\2/gi)) if (/list|content/i.test(m[1]) && PICT.test(m[3]) && /list/i.test(m[1])) errors.push(`${f}: emoji in a list-style set from JS: ${m[0].slice(0, 60)}`);
     const shown = f === 'index.html' ? s.replace(/<script\b[\s\S]*?<\/script>/g, '') : /^i18n\//.test(f) ? s : '';
     if (/\bEsc(ape)?\b/.test(shown)) errors.push(`${f}: mentions Esc in player-visible text`);
   }

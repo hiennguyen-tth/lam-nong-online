@@ -7,6 +7,7 @@ const C = require('./game/config');
 const E = require('./game/engine');
 const A = require('./auth');
 const N = require('./game/names');
+const { Counters, netKey } = require('./limits');
 const crypto = require('node:crypto');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -94,7 +95,9 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   const ticketBuckets = new Map(); let hashing = 0; let lb = { t: 0, v: null };
   const authLimit = new A.WindowLimiter(10, 60_000);
   const regLimit = new A.WindowLimiter(C.REGISTER_PER_IP_DAY, 24 * 3600_000);
-  const guestLimit = new A.WindowLimiter(Number(env.GUEST_PER_IP_DAY) > 0 ? Number(env.GUEST_PER_IP_DAY) : C.GUEST_PER_IP_DAY, 24 * 3600_000);
+  const num = (k) => (Number(env[k]) > 0 ? Number(env[k]) : C[k]); // giới hạn khách: biến môi trường hoặc config.js
+  const counters = new Counters({ store, now });
+  const DAY = 24 * 3600_000;
   const streamLimit = new Map();                 // ip -> count
   const staticFiles = listFiles(publicDir);
   const staticCache = new Map();                 // đường dẫn(|ngôn ngữ) -> {tag, body, gz}
@@ -125,6 +128,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     if (!p) return null;
     const t = p.tokens.find((x) => x.h === h);
     if (!t || t.exp < now()) return null;
+    if (now() - (p.seen || 0) > 3600_000) { p.seen = now(); dirty.add(p.name); } // lần vào gần nhất (để dọn tài khoản khách bỏ dở)
     return p;
   };
   const issueToken = (p) => {
@@ -184,6 +188,28 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   const villageView = () => ({ goal: village.goal, points: village.points, round: village.round, buffUntil: village.buffUntil,
     top: Object.entries(village.contrib).sort((a, b) => b[1] - a[1]).slice(0, 5) });
   const buffOn = () => now() < village.buffUntil;
+  // Dọn tài khoản khách (guest:true) chưa từng có XP và không vào game quá maxIdleMs, để MAX_PLAYERS không bị lấp đầy.
+  // Không đụng tới tài khoản website, khách đã có tiến trình (XP > 0) hay người đang online.
+  function pruneGuests(maxIdleMs) {
+    const t = now(), gone = [];
+    for (const [name, p] of Object.entries(players)) {
+      if (!p.guest || p.xp > 0 || streams.has(name) || t - (p.seen || p.createdAt || 0) <= maxIdleMs) continue;
+      for (const tk of p.tokens || []) tokenIndex.delete(tk.h);
+      if (p.pos && posIndex.get(p.pos.join(',')) === name) posIndex.delete(p.pos.join(','));
+      delete players[name]; byLower.delete(name.toLowerCase()); presence.delete(name); dirty.delete(name);
+      buckets.delete(name); moveBuckets.delete(name); ticketBuckets.delete(name); delete village.contrib[name];
+      for (const [k, v] of tickets) if (v.name === name) tickets.delete(k);
+      gone.push(name);
+    }
+    if (gone.length) {
+      metaDirty = true; lb = { t: 0, v: null };
+      if (typeof store.remove === 'function') store.remove(gone).catch((e) => console.error('prune remove failed:', e.message));
+      console.log(`pruned ${gone.length} idle guest account(s)`);
+    }
+    return gone;
+  }
+  pruneGuests(num('GUEST_PRUNE_DAYS') * DAY);
+  const pruneTimer = setInterval(() => pruneGuests(num('GUEST_PRUNE_DAYS') * DAY), 6 * 3600_000); pruneTimer.unref();
   const DUMMY = await A.hashPassword('dummy-password');
   const busy = (res) => send(res, 503, { error: 'busy' });
 
@@ -193,9 +219,10 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     if (p === '/api/register' && m === 'POST') {
       if (!authLimit.hit(ip)) return send(res, 429, { error: 'rate_limited' });
       const b = await readJson(req);
-      if (!A.validName(b.name)) return send(res, 400, { error: 'bad_name' });
+      if (!A.validName(b.name) || N.looksLikeGuest(b.name)) return send(res, 400, { error: 'bad_name' }); // dạng tên khách dành cho /api/guest
       if (!A.validPassword(b.password)) return send(res, 400, { error: 'bad_password' });
       if (byLower.has(b.name.toLowerCase())) return send(res, 409, { error: 'name_taken' });
+      if (Object.keys(players).length >= C.MAX_PLAYERS) pruneGuests(num('GUEST_PRUNE_FULL_HOURS') * 3600_000);
       if (Object.keys(players).length >= C.MAX_PLAYERS) return send(res, 503, { error: 'server_full' });
       if (!regLimit.hit(ip)) return send(res, 429, { error: 'register_limit' });
       if (hashing >= 4) return busy(res);
@@ -210,9 +237,17 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     // mật khẩu ngẫu nhiên; client lưu {name, password} trong bộ nhớ của cổng game để đăng nhập lại khi token hết hạn.
     if (p === '/api/guest' && m === 'POST') {
       if (!authLimit.hit(ip)) return send(res, 429, { error: 'rate_limited' });
+      if (Object.keys(players).length >= C.MAX_PLAYERS) pruneGuests(num('GUEST_PRUNE_FULL_HOURS') * 3600_000);
       if (Object.keys(players).length >= C.MAX_PLAYERS) return send(res, 503, { error: 'server_full' });
-      if (!guestLimit.hit(ip)) return send(res, 429, { error: 'register_limit' });
       if (hashing >= 4) return busy(res);
+      // chống tạo hàng loạt: theo IP (IPv6 theo /64), theo mạng (/24, /48), và tổng toàn máy chủ; đếm cả trên Redis nếu có
+      const over = await counters.take([
+        { name: 'g:ip:' + ip, windowMs: DAY, max: num('GUEST_PER_IP_DAY'), code: 'register_limit' },
+        { name: 'g:net:' + netKey(ip), windowMs: DAY, max: num('GUEST_PER_NET_DAY'), code: 'register_limit' },
+        { name: 'g:all:min', windowMs: 60_000, max: num('GUEST_GLOBAL_PER_MIN'), code: 'busy' },
+        { name: 'g:all:day', windowMs: DAY, max: num('GUEST_GLOBAL_PER_DAY'), code: 'busy' },
+      ]);
+      if (over) return send(res, over.code === 'busy' ? 503 : 429, { error: over.code });
       const rnd = () => crypto.randomInt(0, 2 ** 32) / 2 ** 32;
       let name = null;
       for (let i = 0; i < 30 && !name; i++) { const n = N.guestName(rnd); if (A.validName(n) && !byLower.has(n.toLowerCase())) name = n; }
@@ -448,7 +483,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
     saving = false;
   }
   const timer = setInterval(flush, 5000); timer.unref();
-  async function close() { clearInterval(timer); clearInterval(aoiTimer); for (const s of streams.values()) for (const r of s) r.end(); await new Promise((r) => server.close(r)); saving = false; await flush(); }
-  return { server, flush, close, players, village, presence };
+  async function close() { clearInterval(timer); clearInterval(aoiTimer); clearInterval(pruneTimer); for (const s of streams.values()) for (const r of s) r.end(); const closed = new Promise((r) => server.close(r)); if (server.closeAllConnections) server.closeAllConnections(); await closed; saving = false; await flush(); }
+  return { server, flush, close, players, village, presence, pruneGuests };
 }
 module.exports = { createApp, buildSecurityHeaders, localize };

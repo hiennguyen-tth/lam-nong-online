@@ -70,3 +70,15 @@ test('playgama: every playgama string exists in all 12 languages; English defaul
     assert.match(x.pg_privacy_text, /api\.example\.org/);
   }
 });
+
+test('playgama (review F1/F3): no emoji in shipped CSS (list marker patched), scan catches CSS emoji, no WebGL notice', () => {
+  const d = build();
+  const css = fs.readFileSync(path.join(d, 'style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/[\u2600-\u27BF]|[\uD83C-\uD83E][\uDC00-\uDFFF]/.test(css)); assert.match(css, /ul\.list\{list-style:none/);
+  assert.match(fs.readFileSync(path.join(d, 'pg.css'), 'utf8'), /#online li::before\{content:""/);
+  const neg = fs.mkdtempSync(path.join(os.tmpdir(), 'ln-pgneg-')); fs.cpSync(d, neg, { recursive: true });
+  fs.appendFileSync(path.join(neg, 'pg.css'), '\n.x::after{content:"⭐"}\n');
+  assert.ok(scanDir(neg, { apiHost: 'api.example.org' }).errors.some((e) => /emoji \/ symbol in CSS/.test(e)), 'scan must fail on CSS emoji');
+  const g = fs.readFileSync(path.join(d, 'game.js'), 'utf8');
+  assert.ok(!g.includes("T('no3d')")); assert.match(g, /l\.hidden = true; if \(st\) renderFarm2d\(\);/);
+});

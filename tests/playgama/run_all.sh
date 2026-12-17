@@ -14,7 +14,7 @@ step scan node scripts/pg-scan.js dist/farm-village-playgama.zip
 step npm_test npm test
 step targets_unchanged python3 tests/playgama/targets_unchanged.py
 cd tests/playgama
-for t in equivalence pg_smoke pg_offline pg_ads pg_storage pg_names_chat pg_lang pg_real_bridge pg_oldserver; do step "$t" python3 "$t.py"; done
+for t in equivalence pg_smoke pg_offline pg_ads pg_storage pg_names_chat pg_lang pg_real_bridge pg_oldserver pg_bridge_init; do step "$t" python3 "$t.py"; done
 cd ../..
 echo "overall: $([ $fail -eq 0 ] && echo PASS || echo FAIL)" | tee -a "$L/summary.txt"
 exit $fail

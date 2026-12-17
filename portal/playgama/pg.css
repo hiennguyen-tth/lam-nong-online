@@ -37,3 +37,20 @@ html.pg-touch .stage:has(.sheet-open) .joy{display:none!important}
 @media (min-width:761px){.sheet-open .notices{left:calc((100% - 404px)/2);max-width:calc(100% - 424px)}}
 @media (max-height:520px) and (orientation:landscape){.sheet-open .notices{left:calc((100% - 356px)/2);max-width:calc(100% - 370px)}}
 .hint .pgi svg{color:inherit!important}
+/* online list: a drawn green dot instead of the website's emoji list marker (4.3.2; style.css patched to list-style:none) */
+#online li::before{content:"";display:inline-block;width:.62em;height:.62em;border-radius:50%;background:#2fb34a;box-shadow:0 0 0 2px #2fb34a40;margin-right:.5em;vertical-align:.02em}
+/* small phones: the player's own name must stay readable (1.6) – level badge goes next to the XP bar, smaller buttons */
+@media (max-width:560px){
+  .who{grid-template-columns:auto 1fr;row-gap:2px}
+  .who>b{grid-column:1/-1;max-width:none!important;font-size:.92rem}
+  .who .xp{grid-column:auto;min-width:36px!important;margin-top:0;align-self:center}
+  .player{flex:1 1 auto}
+}
+@media (max-width:420px){
+  .player .avatar{display:none}
+  .player.chip{padding-left:.6rem;padding-right:.6rem}
+  .hud-r{gap:.2rem}.hud-r .ibtn{width:34px;height:34px}
+  .coins.chip{padding:.2rem .5rem .2rem .4rem;font-size:.92rem}
+  .who>b{font-size:.86rem}
+}
+@media (max-width:340px){.who>b{font-size:.76rem}.hud{padding-left:4px;padding-right:4px;gap:.3rem}.hud-r .ibtn{width:31px;height:31px}.hud-r{gap:.15rem}.coins.chip{font-size:.85rem;padding:.2rem .4rem .2rem .3rem;gap:.25rem}.player.chip{padding-left:.45rem;padding-right:.45rem}}

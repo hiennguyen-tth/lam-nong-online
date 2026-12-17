@@ -3,7 +3,7 @@
 // Nothing of the game (CSS, three.js, game code, fonts, sounds) is requested before bridge.initialize() and the single
 // storage.get have finished: the loader at the end of index.html waits for window.__pgBoot (Bridge "Required steps" 2, 4).
 //
-//   window.__pgBoot   Promise<boolean>: true = Bridge initialized
+//   window.__pgBoot   Promise<boolean>: true = Bridge initialized (false after 20 s / 3 failed attempts; see below)
 //   window.PGStore    localStorage-compatible object (getItem/setItem/removeItem/key/length/flush). The build rewrites the
 //                     game's `localStorage` to PGStore, so progress is saved ONLY through bridge.storage (3.2.1): all items
 //                     live in ONE Bridge key 'fvo' (JSON), read with ONE storage.get(['fvo']) at startup and written with ONE
@@ -58,29 +58,54 @@
   };
 
   // ---- initialize, read platform settings, load the save (Required steps 2-4) -----------------------------------------
-  var timeout = function (ms) { return new Promise(function (r) { setTimeout(function () { r('timeout'); }, ms); }); };
-  W.__pgBoot = (function () {
-    if (!B) { log.push('boot:no-bridge'); D.documentElement.classList.add('pg-desktop'); writable = false; return Promise.resolve(false); }
-    return Promise.race([Promise.resolve().then(function () { return B.initialize(); }).then(function () { return 'ok'; }), timeout(20000)])
-      .catch(function (e) { log.push('init-failed:' + (e && e.message || e)); return 'error'; })
-      .then(function (r) {
-        if (r !== 'ok') { log.push(r === 'timeout' ? 'init-timeout' : 'init-error'); D.documentElement.classList.add('pg-desktop'); B = null; return false; }
-        log.push('init:ok');
-        W.__pgProgress(10);
-        try { W.__pgLang = B.platform.language || 'en'; } catch (e) { W.__pgLang = 'en'; }
-        log.push('language:' + W.__pgLang);
-        try { W.__pgExt = B.platform.isExternalCallsSupported; } catch (e) { W.__pgExt = undefined; }
-        log.push('external-calls:' + W.__pgExt);
-        var dev = 'desktop'; try { dev = (B.device && B.device.type) || 'desktop'; } catch (e) { /* desktop */ }
-        D.documentElement.classList.add(dev === 'mobile' || dev === 'tablet' ? 'pg-touch' : 'pg-desktop');
-        log.push('device:' + dev);
-        return Promise.resolve().then(function () { return B.storage.get([SKEY]); }).then(function (v) {
-          v = Array.isArray(v) ? v[0] : v;
-          if (typeof v === 'string') v = v ? JSON.parse(v) : null;
-          if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { data[k] = String(v[k]); });
-          writable = true;
-          log.push('storage-loaded:' + Object.keys(data).length);
-        }).catch(function () { log.push('storage-get-failed'); }).then(function () { W.__pgProgress(30); return true; });
+  // initialize() is retried (3 attempts: now, +3 s, +10 s). If it has not succeeded after 20 s the game starts anyway
+  // (window.__pgBoot resolves false): progress is kept in memory. When initialize() succeeds later, the platform values
+  // are applied, the save is read and merged (keys of this session win), writing starts, and the event 'pg:bridge-ready'
+  // tells pg-ads.js to hook the ad/pause/audio events and to send game_ready if the title is already interactive.
+  var attempts = 0, settled = false, finish = null;
+  var setDevice = function (dev) {
+    var c = D.documentElement.classList; c.remove('pg-touch'); c.remove('pg-desktop');
+    c.add(dev === 'mobile' || dev === 'tablet' ? 'pg-touch' : 'pg-desktop');
+  };
+  function afterInit(late) {
+    log.push(late ? 'init:ok-late' : 'init:ok');
+    W.__pgProgress(10);
+    try { W.__pgLang = B.platform.language || 'en'; } catch (e) { W.__pgLang = 'en'; }
+    log.push('language:' + W.__pgLang);
+    try { W.__pgExt = B.platform.isExternalCallsSupported; } catch (e) { W.__pgExt = undefined; }
+    log.push('external-calls:' + W.__pgExt);
+    var dev = 'desktop'; try { dev = (B.device && B.device.type) || 'desktop'; } catch (e) { /* desktop */ }
+    setDevice(dev); log.push('device:' + dev);
+    return Promise.resolve().then(function () { return B.storage.get([SKEY]); }).then(function (v) {
+      v = Array.isArray(v) ? v[0] : v;
+      if (typeof v === 'string') v = v ? JSON.parse(v) : null;
+      var kept = [];
+      if (v && typeof v === 'object') Object.keys(v).forEach(function (k) { if (has(k)) kept.push(k); else data[k] = String(v[k]); });
+      if (kept.length) log.push('storage-merge-kept-local:' + kept.join(','));
+      writable = true;
+      log.push('storage-loaded:' + Object.keys(data).length);
+      if (late && Object.keys(data).length) { pending = false; changed(); } // write what this session did before init
+    }).catch(function () { log.push('storage-get-failed'); }).then(function () { W.__pgProgress(30); });
+  }
+  W.__pgBoot = new Promise(function (resolve) {
+    finish = function (ok) { if (settled) return; settled = true; if (!ok) setDevice('desktop'); resolve(ok); };
+    if (!B) { log.push('boot:no-bridge'); finish(false); return; }
+    var to = setTimeout(function () { if (!settled) { log.push('init-timeout'); finish(false); } }, 20000);
+    (function attempt() {
+      attempts++;
+      Promise.resolve().then(function () { return B.initialize(); }).then(function () {
+        var late = settled;
+        return afterInit(late).then(function () {
+          if (!late) { clearTimeout(to); finish(true); return; }
+          W.__pgLateBridge = true;
+          try { if (W.I18N && W.I18N.match && W.I18N.match(W.__pgLang) && W.I18N.match(W.__pgLang) !== W.I18N.lang) W.I18N.set(W.__pgLang); } catch (e) { /* keep */ }
+          W.dispatchEvent(new Event('pg:bridge-ready'));
+        });
+      }, function (e) {
+        log.push('init-failed:' + attempts + ':' + (e && e.message || e));
+        if (attempts < 3) setTimeout(attempt, attempts === 1 ? 3000 : 10000);
+        else { log.push('init-gave-up'); clearTimeout(to); finish(false); }
       });
-  })();
+    })();
+  });
 })();

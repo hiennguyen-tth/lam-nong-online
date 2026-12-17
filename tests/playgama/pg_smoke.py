@@ -72,6 +72,9 @@ def run_device(g, srv, dev, w, h, mob):
         vt = g.visible_text()
         bad = KEYWORDS.findall(vt["text"]) if mob else re.findall(r"\bEsc(ape)?\b", vt["text"])
         g.check(f"{tag}: panel {p}: no emoji / placeholder icons; {'no keyboard/mouse wording' if mob else 'no Esc'}", not vt["emoji"] and not vt["placeholderIcons"] and not bad, {"emoji": vt["emoji"][:4], "words": bad[:4]})
+        if p == "friends":
+            mk = g.ev("(()=>{const li=document.querySelector('#online li');if(!li)return null;const a=getComputedStyle(li),b=getComputedStyle(li,'::before');return {type:a.listStyleType,before:b.content,bg:b.backgroundColor,w:b.width}})()")
+            g.check(f"{tag}: online list: no emoji list marker, a drawn CSS dot instead (review F1)", mk and mk["type"] == "none" and mk["before"] in ('""', "''") and mk["bg"] != "rgba(0, 0, 0, 0)", mk)
         if p == "chat":
             g.check(f"{tag}: chat has preset phrase buttons and no free-text input", g.ev("document.querySelectorAll('#pg-phrases button').length") == 8 and not g.ev("!!document.getElementById('chatin')"))
         if mob:
@@ -133,6 +136,9 @@ def run_2d(g):
     g.until("window.__pgReadyAt", 60)
     g.pg.wait_for_timeout(800)
     ra = g.ev("window.__pgReadyAt")
+    tt = g.visible_text()["text"]
+    g.check("2d: no WebGL / engine warning on the start screen (1.4.6, review F3)", not re.search(r"WebGL|can't run 3D|3D view|2D view", tt) and not g.visible("#loader"), tt[:200])
+    g.shot("2d-title")
     g.check("2d: game_ready once with the 2D fallback (no WebGL)", ra and ra["scene"] and g.calls().count("sendMessage:game_ready") == 1 and g.ev("document.body.classList.contains('no3d')"), ra)
     g.check("2d: real click on Play -> guest game", g.play())
     g.pg.wait_for_timeout(1500)
@@ -140,8 +146,29 @@ def run_2d(g):
     g.check("2d: real click on the first 2D plot plants on the server", g.until("PGNet.api('/api/me').then(j=>!!j.state.plots[0])", 20))
     g.pg.wait_for_timeout(1200)
     vt = g.visible_text()
+    g.check("2d: no WebGL / engine warning in the game either", not re.search(r"WebGL|can't run 3D", vt["text"]))
     g.check("2d: no emoji / placeholder icons in the 2D grid and HUD", not vt["emoji"] and not vt["placeholderIcons"], vt["emoji"][:5])
     g.shot("2d-game")
+
+
+LONG = ["GoldenTomato9999", "CheeryRadish4567", "MellowKitten3456", "BreezyFarmer9921"]
+
+
+def run_narrow(g):
+    """Small phones (review F6): the player's own name is never cut off, even the widest generated names next to a
+    5-digit coin count; the HUD does not overflow."""
+    for w, h in [(320, 568), (360, 640)]:
+        g.new_ctx(w, h, mob=True)
+        g.open("pgdev=mobile")
+        g.play()
+        g.pg.wait_for_timeout(1200)
+        own = g.ev("(()=>{const b=document.getElementById('hud-name');return [b.textContent,b.scrollWidth,b.clientWidth]})()")
+        worst = g.ev("""(names)=>{const b=document.getElementById('hud-name'),c=document.getElementById('hud-coins'),o=[b.textContent,c.textContent],r=[];
+          c.textContent='99999';for(const n of names){b.textContent=n;r.push([n,b.scrollWidth,b.clientWidth])}
+          const hud=document.querySelector('.hud');const ov=hud.scrollWidth>innerWidth+1;b.textContent=o[0];c.textContent=o[1];return {r,ov}}""", LONG)
+        g.check(f"{w}x{h}: own name fully visible ({own[0]})", own[1] <= own[2], own)
+        g.check(f"{w}x{h}: widest guest names fully visible next to 99999 coins, HUD not overflowing", all(x[1] <= x[2] for x in worst["r"]) and not worst["ov"], worst)
+        g.shot(f"narrow-{w}")
 
 
 def run_audio(g):
@@ -175,6 +202,7 @@ def main():
         for d in DEVICES:
             run_device(g, srv, *d)
         run_2d(g)
+        run_narrow(g)
         run_audio(g)
     finally:
         rc = g.finish()

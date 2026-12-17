@@ -9,7 +9,7 @@
    "downloaded_from": "https://github.com/Calinou/kenney-interface-sounds/blob/4596a49eaf5a533948d49a47467f606bcdea70ff/addons/kenney_interface_sounds/click_002.wav",
    "source_sha256": "3ebdb096e13b11d2ff1383e035847acb6a70e159edfb06bc94d59cbe40b1b713",
    "edit": "whole file, loudness normalised",
-   "proof": "docs/playgama/licenses/kenney-interface-sounds_LICENSE.txt",
+   "proof": "portal/playgama/licenses/kenney-interface-sounds_LICENSE.txt",
    "copied_sha256": {
     ".ogg": "04d50d452302a63780b9f750fc41f1f636521e4f01466c933d6fc87019d0dd11",
     ".mp3": "14846429db1f13f92fd697f62f93f845b862622a97f2b6f01766a1cb65cd6983"
@@ -23,7 +23,7 @@
    "downloaded_from": "https://github.com/facebookincubator/Meta-open-sound/blob/514c926efecdb3c7812bf00eedf8e5c8d61dd681/corpora/oculus-audio-pack/ogg/FEETHmn_ShoeGrassLand_OS_01.ogg",
    "source_sha256": "56c82d9dfbf7f05d1191cbc71b159277950a6e50306a988c7b9e0002e663004a",
    "edit": "whole file, loudness normalised",
-   "proof": "docs/playgama/licenses/oculus-audio-pack_LICENSE.txt",
+   "proof": "portal/playgama/licenses/oculus-audio-pack_LICENSE.txt",
    "copied_sha256": {
     ".ogg": "f7c178a73caa7556be7009b86d5d1daa6ee70423b8c947635d8edcd507d23ed3",
     ".mp3": "29a0d0b91bb730da7ce970bd98aa2d167a76b8d6d43d86197b1378a4c8faa843"
@@ -37,7 +37,7 @@
    "downloaded_from": "https://github.com/facebookincubator/Meta-open-sound/blob/514c926efecdb3c7812bf00eedf8e5c8d61dd681/corpora/oculus-audio-pack/ogg/WATRBubl_WaterBubbles_LOOP_01.ogg",
    "source_sha256": "cd0795146d289ecd2131f52a8757b36e3eee93e300a53b139bd9e082e902c674",
    "edit": "first 0.9 s, fade-out, loudness normalised",
-   "proof": "docs/playgama/licenses/oculus-audio-pack_LICENSE.txt",
+   "proof": "portal/playgama/licenses/oculus-audio-pack_LICENSE.txt",
    "copied_sha256": {
     ".ogg": "044553a3cd326a52bc2773ac671fc754a5524f5dbe78279f0da045f6301bd3a7",
     ".mp3": "645d46a425e13e7b1e026992a1e44ef29c640c353940becf41fd43c4f5e4701b"
@@ -51,7 +51,7 @@
    "downloaded_from": "https://github.com/Calinou/kenney-interface-sounds/blob/4596a49eaf5a533948d49a47467f606bcdea70ff/addons/kenney_interface_sounds/pluck_001.wav",
    "source_sha256": "7d676b0b09b56f7e5964ad274feb7e7307a4e552bed8cd98e1e3cecfb9c10c36",
    "edit": "whole file, loudness normalised",
-   "proof": "docs/playgama/licenses/kenney-interface-sounds_LICENSE.txt",
+   "proof": "portal/playgama/licenses/kenney-interface-sounds_LICENSE.txt",
    "copied_sha256": {
     ".ogg": "e0805b20dbddd97fd2663912da92f2d030d872cab22c44ccf58813dd2076cde1",
     ".mp3": "e1ebbb896050bcf816b20074f15efd97c2b5df86c7817a5f084cfcc321ce81e5"
@@ -65,7 +65,7 @@
    "downloaded_from": "https://github.com/KenneyNL/Starter-Kit-3D-Platformer/blob/3fa8a04b1c01ab23db43123d4ce814a34c3fc7f0/sounds/coin.ogg",
    "source_sha256": "df55e931e6b78e5aecc015922e873a0e8bfa4e97cfb19abc64149d54afe89216",
    "edit": "whole file, loudness normalised",
-   "proof": "docs/playgama/licenses/kenney-starter-kit-3d-platformer_README.md",
+   "proof": "portal/playgama/licenses/kenney-starter-kit-3d-platformer_README.md",
    "copied_sha256": {
     ".ogg": "8f56e8f29284fdc58907b0df92039d19ed7d3ca8b7327ce667b467819852d96d",
     ".mp3": "4fb1b47fcd04bb5e4e2cd7437387b5d6df33a51f9f3cfc80c41c86f8b9f72c2e"
@@ -79,7 +79,7 @@
    "downloaded_from": "https://github.com/facebookincubator/Meta-open-sound/blob/514c926efecdb3c7812bf00eedf8e5c8d61dd681/corpora/oculus-audio-pack/ogg/OBJCoin_CoinDrop_OS_01.ogg",
    "source_sha256": "69dc811f09e947ef69130b0acf930dda70a79437e57b980c35ce51af9b42c32c",
    "edit": "whole file, loudness normalised",
-   "proof": "docs/playgama/licenses/oculus-audio-pack_LICENSE.txt",
+   "proof": "portal/playgama/licenses/oculus-audio-pack_LICENSE.txt",
    "copied_sha256": {
     ".ogg": "fd9930f5455bd1cab9bb206e649a42366a0d26efd4d1c633460fcc019e0a332a",
     ".mp3": "990fed8a6f421496280b2eee7d0d64462dedf5dd177adcfa148221bec0d0b9f3"
@@ -93,7 +93,7 @@
    "downloaded_from": "https://github.com/Calinou/kenney-interface-sounds/blob/4596a49eaf5a533948d49a47467f606bcdea70ff/addons/kenney_interface_sounds/error_004.wav",
    "source_sha256": "3ac988f34d53623343c77060c950ee5671684eacd9bb382a32d145e011c44984",
    "edit": "whole file, loudness normalised",
-   "proof": "docs/playgama/licenses/kenney-interface-sounds_LICENSE.txt",
+   "proof": "portal/playgama/licenses/kenney-interface-sounds_LICENSE.txt",
    "copied_sha256": {
     ".ogg": "9c02279d8e644651e0a384919980ad980333c2cb62d9655a7159e8e6071c5cf0",
     ".mp3": "200c935bf10643474968d3b9efbe8aa76152a0cb0a97f7431b356313d76bbe29"
@@ -107,7 +107,7 @@
    "downloaded_from": "https://github.com/facebookincubator/Meta-open-sound/blob/514c926efecdb3c7812bf00eedf8e5c8d61dd681/corpora/oculus-audio-pack/ogg/MUSCStngr_LevelUpMallet_OS_01.ogg",
    "source_sha256": "1d776ed8d37af5311756eadac945e42134566e46efa22250642d54e20d2b9c96",
    "edit": "whole file, loudness normalised",
-   "proof": "docs/playgama/licenses/oculus-audio-pack_LICENSE.txt",
+   "proof": "portal/playgama/licenses/oculus-audio-pack_LICENSE.txt",
    "copied_sha256": {
     ".ogg": "01b2809d2cf81b98782667b8c48914ff3573825a9c5599e02b65bafadad644c5",
     ".mp3": "dbd4995833992c6fd5214e5bf6ebf9a81a871cc21ee2c47800dc3103149ba033"
@@ -122,7 +122,7 @@
    "downloaded_from": "https://github.com/zuujis-cc0/opengameart-music-22/blob/cf56b642817a1704ec44dd2005bdb49e6b78c542/quiet-village-collection/quiet_village/Quiet Village/04 HoliznaCC0 - Quiet Village 1.ogg",
    "source_sha256": "c143556460dcac264597f3efeb127d1ccf171a6b63514f7d9354a0a2cc6efe10",
    "edit": "48 s excerpt from 10 s, 2 s crossfaded loop seam, loudness -20 LUFS",
-   "proof": "docs/playgama/licenses/music-verification.md",
+   "proof": "portal/playgama/licenses/music-verification.md",
    "copied_sha256": {
     ".ogg": "73563af8b36eeddc2a25974726d89b21b5f43dabd2d827d83dd744f157b555d2",
     ".mp3": "65c067f21fd6a5d9a0acdad273dee5c106b24243061a7a4f85c227db89303976"
@@ -137,7 +137,7 @@
    "downloaded_from": "https://github.com/zuujis-cc0/opengameart-music-17/blob/a1fa7f9266ec2954e196148033972a7ca2ed1ef8/happy-lo-fi-lofi-collection/happy_lo-fi_lofi_collection/Happy Lo-Fi (Lofi Collection)/01 HoliznaCC0 - Poor, But Happy.ogg",
    "source_sha256": "06af6e3bc8f01c9d012273716736d2461b1f06de4d94909c52d77419ad137c16",
    "edit": "48 s excerpt from 8 s, 2 s crossfaded loop seam, loudness -20 LUFS",
-   "proof": "docs/playgama/licenses/music-verification.md",
+   "proof": "portal/playgama/licenses/music-verification.md",
    "copied_sha256": {
     ".ogg": "abf351acd6acdab4cb8b3be330cd564c982cb7e7485fcc001b47d206534eadd5",
     ".mp3": "ee6f0546bfdecd0ce683a54e54f4e12ddfc302e6a666143711b344ca142241d8"
