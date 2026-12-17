@@ -108,6 +108,9 @@ class G:
           try { const o = BaseAudioContext.prototype.createOscillator; BaseAudioContext.prototype.createOscillator = function(...a){ T.osc++; return o.apply(this,a); }; } catch(e){}
           try { const O = window.OscillatorNode; window.OscillatorNode = function(...a){ T.osc++; return new O(...a); }; } catch(e){}
         })();""")
+        # WebGL draw-call counter: the 3D loop is "frozen" when no draw call happens (CSS animations of HUD buttons
+        # keep running during an ad and must not count)
+        self.ctx.add_init_script("""(()=>{window.__draws=0;for(const P of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype]){for(const f of ['drawElements','drawArrays']){const o=P[f];P[f]=function(...a){window.__draws++;return o.apply(this,a)}}}})()""")
         if not real_bridge:
             self.ctx.route("**/vendor/playgama-bridge/playgama-bridge.js", lambda r: r.fulfill(status=200, content_type="text/javascript", body=MOCK))
         # per-context client IP for the server's per-IP limits: added below the CORS layer (route), so the page's
@@ -163,6 +166,9 @@ class G:
         p = self.plot_xy(i)
         if not p: return False
         self.tap(p[0], p[1]); return True
+
+    def draws(self, ms=1000):
+        a = self.ev("window.__draws"); self.pg.wait_for_timeout(ms); return self.ev("window.__draws") - a
 
     def visible_text(self):
         return self.ev("document.body.innerText")
@@ -350,8 +356,9 @@ def sc_server_down(pw, api):
         ok = g.until("!document.getElementById('game').hidden", 30)
         check("server down: Play offline -> game", ok)
         g.pg.wait_for_timeout(2000)
+        g.until("!window.__mock.adOpen && window.__pgLog.includes('resume')", 6)  # v2: the interstitial after Play
         planted = False
-        for _ in range(3):
+        for _ in range(5):
             g.tap_plot(0); g.pg.wait_for_timeout(1200)
             if g.me()["state"]["plots"][0]: planted = True; break
         check("offline: real tap plants (local engine)", planted)
@@ -440,6 +447,10 @@ def sc_ads(pw, api):
     g = G(pw, "ads", cfg={"adMode": "manual"}).open()
     try:
         g.play(); g.pg.wait_for_timeout(2500)
+        # v2: the game asks for one interstitial right after Play (ced01a6 'game_start'); close it, count only later ads
+        if g.until("window.__mock.adOpen==='interstitial'", 4): g.ev("window.__mock.closeAd()"); g.pg.wait_for_timeout(800)
+        n_start = len(g.calls("showInterstitial"))
+        check("ads: at most one interstitial right after Play", n_start <= 1, n_start)
         # Unlock audio by real input already done (Play). plain play 20 s
         t0 = time.time()
         i = 0
@@ -447,7 +458,7 @@ def sc_ads(pw, api):
             g.tap_plot(i % 9); i += 1; g.pg.wait_for_timeout(900)
         open_each_panel(g)
         g.press("#sheet-close")
-        check("ads: ~25 s of plain play + panels requests no ad", not g.calls("showInterstitial"), g.calls("showInterstitial"))
+        check("ads: ~25 s of plain play + panels requests no further ad", len(g.calls("showInterstitial")) == n_start, g.calls("showInterstitial"))
         # natural break: level up via selling. Give the player harvest via the server? -> use the real flow: wait for carrots.
         # Faster natural break: visit a neighbour and come back.
         st, nb = api.call("/api/guest", {})
@@ -463,23 +474,23 @@ def sc_ads(pw, api):
         if not g.until("!document.getElementById('visit-bar').hidden", 40):
             if g.ev("!!document.getElementById('btn-skip') && !document.getElementById('btn-skip').hidden"): g.press("#btn-skip")
             g.until("!document.getElementById('visit-bar').hidden", 20)
-        check("ads: still no ad while visiting", not g.calls("showInterstitial"))
+        check("ads: still no further ad while visiting", len(g.calls("showInterstitial")) == n_start)
         if g.ev("!document.getElementById('sheet').hidden"): g.press("#sheet-close"); g.pg.wait_for_timeout(400)
         g.press("#btn-home")
-        got = g.until("window.__mock.calls.some(c=>c.what==='showInterstitial')", 20)
+        got = g.until(f"window.__mock.calls.filter(c=>c.what==='showInterstitial').length>{n_start}", 20)
         check("ads: 'Back to my farm' (natural break) -> one interstitial", got)
         g.until("window.__mock.adOpen==='interstitial'", 5); g.pg.wait_for_timeout(600)
         a = g.ev("({ac: window.__pgAudio, ctx: (window.__pgAudio && window.__pgAudio.reasons)})")
         # frames frozen while the ad is open
-        s1 = g.pg.locator("#scene").screenshot(); g.pg.wait_for_timeout(1200); s2 = g.pg.locator("#scene").screenshot()
-        check("ads: 3D scene frozen while the ad is open", s1 == s2)
+        d_ad = g.draws(1200); s1, s2 = d_ad, 0
+        check("ads: 3D loop stopped while the ad is open (0 WebGL draw calls in 1.2 s)", s1 == s2, s1)
         check("ads: audio reason 'ad' active while the ad is open", "ad" in (a["ac"] or {}).get("reasons", []), a)
         acs = g.ev("window.__pgAudioCtxState ? window.__pgAudioCtxState() : null")
         g.ev("window.__mock.closeAd()"); g.pg.wait_for_timeout(1500)
-        s3 = g.pg.locator("#scene").screenshot(); g.pg.wait_for_timeout(1200); s4 = g.pg.locator("#scene").screenshot()
-        check("ads: scene animates again after 'closed'", s3 != s4)
+        d_after = g.draws(1200); s3, s4 = d_after, 0
+        check("ads: 3D loop runs again after 'closed'", s3 != s4, s3)
         check("ads: audio reason cleared after 'closed'", "ad" not in g.ev("window.__pgAudio.reasons"))
-        check("ads: exactly one interstitial for one break", len(g.calls("showInterstitial")) == 1, len(g.calls("showInterstitial")))
+        check("ads: exactly one interstitial for one break", len(g.calls("showInterstitial")) == n_start + 1, len(g.calls("showInterstitial")))
         # rewarded adapter: never granted without 'rewarded'
         res = {}
         for m in ["closed_no_reward", "rewarded_then_failed", "failed", "full"]:
@@ -505,7 +516,7 @@ def sc_pause_audio(pw, api):
         g.ev("window.__mock.emit('audio_state_changed', true)"); g.pg.wait_for_timeout(300)
         check("audio: AUDIO_STATE_CHANGED(true) clears the mute", "audio" not in g.ev("window.__pgAudio.reasons"))
         g.ev("window.__mock.emit('pause_state_changed', true)"); g.pg.wait_for_timeout(600)
-        s1 = g.pg.locator("#scene").screenshot(); g.pg.wait_for_timeout(1200); s2 = g.pg.locator("#scene").screenshot()
+        d_ad = g.draws(1200); s1, s2 = d_ad, 0
         check("pause: PAUSE_STATE_CHANGED(true) freezes the scene and mutes", s1 == s2 and "platform" in g.ev("window.__pgAudio.reasons"))
         g.ev("window.__mock.emit('pause_state_changed', false)"); g.pg.wait_for_timeout(600)
         check("pause: resume clears", "platform" not in g.ev("window.__pgAudio.reasons"))
@@ -732,9 +743,66 @@ def sc_lateinit(pw, api):
         g.close()
 
 
+def sc_rewarded(pw, api):
+    """v2 (ced01a6 merge): rewarded offer + interstitial after Play."""
+    g = G(pw, "rewarded", cfg={"rewardMode": "full", "rewardHoldMs": 2500, "adMode": "auto"}).open()
+    try:
+        g.play()
+        got = g.until("window.__mock.calls.some(c=>c.what==='showInterstitial')", 6)
+        t_ad = [c for c in g.calls("showInterstitial")]
+        RESULTS.append({"check": "v2 OBSERVATION interstitial requested right after Play", "ok": True, "detail": [c["arg"] for c in t_ad], "observation": True})
+        print("OBS  interstitial after Play:", got, [c["arg"] for c in t_ad])
+        g.pg.wait_for_timeout(2500)
+        hud = g.ev("(()=>{const b=document.getElementById('btn-reward');if(!b||!b.getClientRects().length)return null;return {text:b.innerText.trim(),title:b.title,aria:b.getAttribute('aria-label')}})()")
+        print("OBS  HUD reward button:", hud)
+        check("rewarded: HUD 'watch ad' button shows visible text saying it is an ad and the reward (2.2.1)", hud is None or bool(re.search(r"ad|\+20", hud["text"], re.I)), hud)
+        coins0 = g.me()["state"]["coins"]
+        g.press("#nav button[data-panel=shop]")
+        g.until("!document.querySelector('#sheet section[data-panel=shop]').hidden", 25)
+        if g.ev("!!document.getElementById('btn-skip') && !document.getElementById('btn-skip').hidden"): g.press("#btn-skip")
+        g.until("!document.getElementById('shop-reward').hidden", 15)
+        lbl = g.ev("document.getElementById('shop-reward').innerText")
+        check("rewarded: Shop offer states ad + reward in text", bool(re.search(r"ad", lbl, re.I)) and "20" in lbl, lbl)
+        g.press("#shop-reward-btn")
+        g.until("window.__mock.adOpen==='rewarded'", 5); g.pg.wait_for_timeout(700)
+        d_ad = g.draws(800); s1, s2 = d_ad, 0
+        reasons = g.ev("window.__pgAudio.reasons")
+        check("rewarded: game paused (scene frozen) and muted while the rewarded ad is open", s1 == s2 and "ad" in reasons, reasons)
+        mid = g.me()["state"]["coins"]
+        check("rewarded: no coins while the ad is still open", mid == coins0, (coins0, mid))
+        g.pg.wait_for_timeout(2500)
+        c1 = g.me()["state"]["coins"]
+        check("rewarded: +20 coins after rewarded + closed", c1 == coins0 + 20, (coins0, c1))
+        check("rewarded: placement 'coins' passed to showRewarded", any(c["arg"] == "coins" for c in g.calls("showRewarded")), g.calls("showRewarded"))
+        for mode in ["closed_no_reward", "rewarded_then_failed", "failed"]:
+            g.ev(f"window.__MOCKCFG.rewardMode='{mode}'"); g.pg.wait_for_timeout(21000 if mode == "closed_no_reward" else 500)
+            b0 = g.me()["state"]["coins"]
+            if g.ev("document.getElementById('shop-reward-btn').disabled"): g.pg.wait_for_timeout(3000)
+            g.press("#shop-reward-btn"); g.pg.wait_for_timeout(3500)
+            b1 = g.me()["state"]["coins"]
+            check(f"rewarded: {mode} -> no coins", b1 == b0, (b0, b1))
+        # quick second full ad: watched again ~4 s after a reward
+        g.ev("window.__MOCKCFG.rewardMode='full'; window.__MOCKCFG.rewardHoldMs=1500")
+        g.pg.wait_for_timeout(21000)
+        b0 = g.me()["state"]["coins"]; g.press("#shop-reward-btn"); g.pg.wait_for_timeout(3000); b1 = g.me()["state"]["coins"]
+        g.press("#shop-reward-btn"); g.pg.wait_for_timeout(3000); b2 = g.me()["state"]["coins"]
+        toast = g.ev("document.getElementById('toast').textContent")
+        print("OBS  two complete rewarded ads ~3 s apart: coins", b0, b1, b2, "toast:", toast)
+        check("rewarded: a second fully watched ad within 20 s still pays (2.2.5)", b2 == b1 + 20, (b0, b1, b2, toast))
+        check("rewarded: no console/page errors", not g.errors(), g.errors()[:3])
+    finally:
+        g.close()
+    g = G(pw, "norewarded", cfg={"rewarded": False}).open()
+    try:
+        g.play(); g.pg.wait_for_timeout(2000)
+        check("rewarded unsupported: no reward button anywhere (Required step 8)", g.ev("document.getElementById('btn-reward').hidden && document.getElementById('shop-reward').hidden"))
+    finally:
+        g.close()
+
+
 STOP = threading.Event()
 SCEN = {"fresh": sc_fresh, "realbridge": sc_real_bridge, "ads": sc_ads, "audio": sc_pause_audio, "storage": sc_storage,
-        "inject": sc_injection, "lang": sc_lang, "mid": sc_midsession, "down": sc_server_down, "guest": sc_guest_abuse, "nowebgl": sc_nowebgl, "square": sc_square, "lateinit": sc_lateinit}
+        "inject": sc_injection, "lang": sc_lang, "mid": sc_midsession, "down": sc_server_down, "guest": sc_guest_abuse, "nowebgl": sc_nowebgl, "square": sc_square, "lateinit": sc_lateinit, "rewarded": sc_rewarded}
 
 
 def main():

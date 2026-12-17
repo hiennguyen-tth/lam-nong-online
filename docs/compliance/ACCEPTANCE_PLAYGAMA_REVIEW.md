@@ -358,3 +358,109 @@ The zip and the website are unchanged:
 * Render's shutdown grace period and any instance overlap during a deploy (N2).
 * The live data contents. Compatibility was checked against `4134c84`'s code, not against a dump of the live
   database.
+
+---
+
+# Review of playgama-port-v2 (19fad79: a9458ca merge of `ced01a6` + fixes) – 2026-12-18
+
+Base: `origin/main` = `ced01a6`, which is what the live Render server runs. I trusted nothing in the builder's report.
+I did not edit builder code, push, or deploy.
+
+My tests were adapted to this base:
+
+* `server_review.test.js` has 21 tests: the earlier ones plus N1 under concurrency, adReward, N3, and ced01a6 data
+  compatibility.
+* `review_pw.py` has a new `rewarded` scenario. The ads, down and storage scenarios account for the interstitial
+  after Play. The 3D-freeze checks now count WebGL draw calls instead of comparing screenshots, because the reward
+  button's CSS pulse keeps animating during an ad.
+* `mock_bridge.js` records placements and auto-closes interstitials unless a test sets `adMode='manual'`.
+
+Evidence: `evidence/v2_*`.
+
+## Verdicts
+
+* **Server deploy (branch over live `ced01a6` data in Upstash): ACCEPTED.**
+* **New zip: NOT ACCEPTED, because of V1.** V1 is a small fix in the Playgama build layer. V2 must be confirmed with
+  Playgama. V3 and V4 are low.
+* **Website: unchanged.** `git diff ced01a6 playgama-port-v2 -- public` is empty. I built gamemonetize,
+  gamedistribution, crazygames and generic from a `ced01a6` worktree and from v2, and each pair is `diff -r`
+  identical.
+
+## Server (my evidence)
+
+* **Data compatibility:**
+  * `src/store.js` is unchanged between `4134c84` and `ced01a6`, and v2 only adds `incr`/`remove`.
+  * Same `players` hash and `__meta` layout.
+  * A record as written by live `ced01a6`, including `ads:{day,n,last}`, loads with its adReward state intact
+    (`adsLeft` 0), keeps the village, and is never pruned (test "v2 compat").
+* **adReward together with guests and pruning:**
+  * The server limits hold: 5 per day, then `ad_limit`; 20 s gap; +100 coins in total.
+  * adReward marks the guest as touched, so it is never pruned.
+  * It sends no Upstash command of its own (0 commands for 8 calls; the change rides on the next 30 s `HSET`).
+* **N1 fixed:**
+  * 80 concurrent `Counters.take()` with a 40 ms Redis → exactly 30 allowed and 30 `INCR`.
+  * When Redis reports the day as full, the RAM reservations are released.
+  * Over HTTP, 80 concurrent `/api/guest` → 30 created.
+* **N3 fixed:** an untouched guest active 5 min before a normal stop and restart is not pruned in server-full mode.
+* **Earlier results re-run (all pass):**
+  * R1 command counts: guest = `INCR`(+`PEXPIRE`), refused = 0, cap survives a restart.
+  * R3 adversarial prune: website account, buy, till, plant, helped and helper are kept; only untouched guests go.
+  * R5 IPv6 keys.
+  * SIGTERM-style close writes one `HSET` that includes another player's help.
+  * A crash loses at most 30 s (documented).
+* **Upstash budget:** adReward adds nothing beyond the batched saves. Guests cost about 1 command each. The 30 s
+  interval replaces live `ced01a6`'s 5 s interval (about 518k/month under 24/7 activity). Deploying v2 lowers the
+  live command use.
+* **INFO (owner design in ced01a6, already live):** the server cannot verify that an ad was watched. Anyone can call
+  `adReward` directly for up to 100 coins/day; this is bounded by the server limits.
+
+## New zip against the Playgama requirements (my evidence)
+
+* **Rebuild:** the content equals `dist/farm-village-playgama.zip`. 22 of 55 files differ from the zip accepted on
+  `d24e5ca`, which matches the builder's claim. `pg-scan` reports 0 errors. Bridge 2.5.3 is unchanged. The config
+  file is the owner's (`minimumDelayBetweenInterstitial` 60, rewarded placement `coins`, banners disabled).
+* **Storage (Required step 4):**
+  * ced01a6's own portal sync (`PA.save`/`PA.load`, language save) is removed. PGStore is the only writer, and the
+    page touches no Web Storage.
+  * Heavy play: 72 real actions in 60 s offline → **2** `storage.set`; 74 online → **1**.
+  * The offline farm comes back after a reload.
+* **Rewarded (2.2):**
+  * The Shop row says "Watch ad · +20 coins" plus the number left today.
+  * While the ad is open the game pauses (0 WebGL draws) and mutes (audio reason `ad`), and no coins are added.
+  * +20 coins arrive only after `rewarded` + `closed`.
+  * `closed` without reward, `rewarded` then `failed`, and `failed` → no coins.
+  * If `isRewardedSupported` is false, there is no reward button anywhere.
+  * After 5 a day the button is disabled.
+* **Interstitials:** after the start ad, 25 s of plain play and every panel → no further ad. "Back to my farm" → one
+  interstitial, 3D loop stopped and muted, resumed afterwards. No cooldown of the game's own.
+* **Everything else re-run:** emoji scans (the 🎬 icon is drawn as an SVG), Esc, device hints, language for 10
+  codes (no overflow at 360×640), late or failed Bridge start, no-WebGL, square window and 320 px, free-text
+  injection, server down at start and mid-session. All PASS.
+
+| # | Severity | Finding | Evidence | Location |
+|---|---|---|---|---|
+| V1 | **MEDIUM (blocks the zip)** | **The HUD rewarded button is an icon only.** On screens wider than 420 px, the HUD shows a clapperboard icon (`#btn-reward`). One click starts a rewarded ad. Its visible content does not say that an ad will play or what the reward is; that is only in `aria-label`. This fails 2.2.1 ("button that states an ad will play and what the reward is") and self-check 6 ("the ad must be labeled as an ad"). The Shop row is fine. **Fix:** hide `#btn-reward` in the Playgama build (as `pg.css` already does at ≤ 420 px), or give it a visible text label. | rv:rewarded FAIL. Measured: `{text:'🎬', aria:'Watch an ad for +20 coins'}` | `public/index.html` `#btn-reward` (ced01a6); `portal/playgama/pg.css` hides it only at `max-width:420px` |
+| V2 | MEDIUM RISK (NVH) | **An interstitial is requested 1.2 s after Play** (`adBreak('game_start')`, once per session). Playgama's interstitial page lists natural pauses as "between levels, on game over, or when returning to the menu", and 2.1.3 says "never mid-play". The ced01a6 commit message says this was requested by Playgama QA, but I cannot see that QA text. The Bridge may skip such an early call (initial delay or minimum delay); then the state becomes `failed` and the game simply continues. Pause and mute during it work (rv:ads, rv:down). Keep Playgama's written request, or move the ad to the title screen before the farm appears. | rv:rewarded and rv:ads observation: one `showInterstitial` right after Play | `public/game.js` (ced01a6) `setTimeout(() => adBreak('game_start'), 1200)` |
+| V3 | LOW | **A fully watched rewarded ad can pay nothing.** If two rewarded ads finish less than 20 s apart (short ads), the server answers `rate_limited` and the toast says "going too fast", which can contradict 2.2.5 ("rewards … must match the button's promise"). Real rewarded ads are usually longer than 20 s including loading, so this is unlikely. **Fix:** disable the button for 20 s after a claim. | rv:rewarded with a 1.5 s mock ad: 70 → 90 → 90 | `src/game/config.js` `AD_REWARD_GAP_MS`; `public/game.js` `watchReward` |
+| V4 | LOW | **`showRewarded()` is called without the placement `coins`** that the owner's config declares, and the config has no `placementFallback`, so the Bridge uses its default. Pass `'coins'` from `pg-ads.js`. | rv:rewarded: `showRewarded` argument `null` | `portal/playgama/pg-ads.js` `rewarded()` |
+
+## Real counts (this review)
+
+* `npm test` (inside `run_all`): **88 passed / 0 failed**. That is the builder's `test/` with 67 tests (run alone:
+  67/67) plus my 21.
+* Builder `bash tests/playgama/run_all.sh`: **overall PASS**. Browser suites total **267 passed / 0 failed**:
+  smoke 125, offline 20, ads 21, storage 7, names_chat 12, lang 39, real_bridge 20, oldserver 7, bridge_init 16.
+  It ran in the background with foreground polling.
+* My `server_review.test.js`: **21 passed / 0 failed**.
+* My `review_pw.py` (14 scenarios, run in 5 foreground groups): **169 passed / 3 failed**. The failures are V1, V3
+  and V4.
+  * Three harness issues of mine were fixed and those scenarios re-run: the screenshot freeze check (replaced by
+    draw counts), the start interstitial in the ads scenario, and the tap timing in the down scenario.
+  * Raw logs, including the pre-fix runs: `evidence/v2_pw_run_raw.txt`.
+
+## Not verified
+
+* The real Playgama platform: whether the start interstitial is shown or skipped, real ad lengths, and the QA
+  request behind V2.
+* Real Upstash and real devices; non-Chromium browsers.
+* Render's deploy overlap (N2 from the previous round still applies).

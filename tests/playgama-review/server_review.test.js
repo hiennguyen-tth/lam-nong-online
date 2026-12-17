@@ -274,3 +274,71 @@ test('compat: data written by the 4134c84 server (same "players" hash, no new fi
   assert.deepEqual(app.pruneGuests(0), []);
   await app.close(); u.srv.close();
 });
+
+
+// ---------------- review of playgama-port-v2 (ced01a6 merged) ----------------
+test('v2 N1: concurrent take() never allows more than the per-minute max (unit, 40 ms Redis)', async () => {
+  const { Counters } = require('../../src/limits');
+  let incr = 0; const store = { incr: async () => { incr++; await new Promise((r) => setTimeout(r, 40)); return incr; } };
+  const c = new Counters({ store });
+  const rules = (k) => [{ name: 'ip:' + k, windowMs: DAY, max: 30 }, { name: 'all:min', windowMs: 60_000, max: 30, code: 'busy' }, { name: 'all:day', windowMs: DAY, max: 1500, persist: true, code: 'busy' }];
+  const res = await Promise.all(Array.from({ length: 80 }, (_, k) => c.take(rules(k))));
+  assert.equal(res.filter((r) => r === null).length, 30); assert.equal(incr, 30);
+  // Redis says the day is full -> reservations released, nothing else allowed
+  const c2 = new Counters({ store: { incr: async () => 9999 } });
+  const r2 = await Promise.all(Array.from({ length: 10 }, (_, k) => c2.take(rules('b' + k))));
+  assert.ok(r2.every((r) => r && r.code === 'busy'));
+  assert.equal(c2.get(rules('b0')[0]), 0, 'per-IP reservation not released');
+});
+
+test('v2 N1: 80 concurrent HTTP /api/guest from 80 IPs with Upstash latency -> at most 30 created', async () => {
+  const u = await fakeUpstash({}, 40);
+  const { app, call } = await boot({ store: upstashStore(u.url, 'x') });
+  const rs = await Promise.all(Array.from({ length: 80 }, (_, k) => call('/api/guest', {}, { ip: `10.20.${k}.1` })));
+  const ok = rs.filter((r) => r.status === 200).length;
+  console.log(`# v2: ${ok} of 80 concurrent guests created`);
+  assert.ok(ok <= 30, String(ok));
+  await app.close(); u.srv.close();
+});
+
+test('v2: adReward – server limits (5/day, 20 s gap), marks the guest as touched (never pruned), costs no extra Upstash command', async () => {
+  const clock = { t: Date.now() };
+  const u = await fakeUpstash();
+  const { app, call } = await boot({ store: upstashStore(u.url, 'x'), clock });
+  const g = await call('/api/guest', {}, { ip: '10.21.0.1' }); await app.flush();
+  const i = u.cmds.length; const res = [];
+  for (let k = 0; k < 7; k++) { res.push((await call('/api/action', { type: 'adReward' }, { tok: g.token, ip: '10.21.0.1' })).error || 'ok'); clock.t += 21_000; }
+  const quick = []; quick.push((await call('/api/action', { type: 'adReward' }, { tok: g.token, ip: '10.21.0.1' })).error);
+  console.log('# adReward x7 (21 s apart):', JSON.stringify(res), 'then:', JSON.stringify(quick));
+  assert.deepEqual(res, ['ok', 'ok', 'ok', 'ok', 'ok', 'ad_limit', 'ad_limit']);
+  assert.equal(app.players[g.name].coins, 50 + 100);
+  console.log('# Upstash commands caused by 8 adReward calls (before the next save):', since(u, i).length);
+  assert.equal(since(u, i).length, 0);
+  clock.t += 400 * DAY; assert.deepEqual(app.pruneGuests(0), []);
+  await app.close(); u.srv.close();
+});
+
+test('v2 N3: last-seen of an untouched guest survives a normal stop', async () => {
+  const clock = { t: Date.now() };
+  const u = await fakeUpstash();
+  let { app, call } = await boot({ store: upstashStore(u.url, 'x'), clock });
+  const g = await call('/api/guest', {}, { ip: '10.22.0.1' });
+  await call('/api/me', null, { tok: g.token, ip: '10.22.0.1' }); await app.close();
+  ({ app, call } = await boot({ store: upstashStore(u.url, 'x'), clock }));
+  clock.t += 20 * 3600_000; await call('/api/me', null, { tok: g.token, ip: '10.22.0.1' }); await app.close();
+  ({ app } = await boot({ store: upstashStore(u.url, 'x'), clock }));
+  clock.t += 5 * 60_000;
+  assert.deepEqual(app.pruneGuests(3600_000), []);
+  await app.close(); u.srv.close();
+});
+
+test('v2 compat: a player record written by the live ced01a6 server (with ads field, no guest fields) loads and keeps adReward state', async () => {
+  const E = require('../../src/game/engine');
+  const t = Date.now();
+  const old = E.newPlayer('live_web_player', t - 3 * DAY); Object.assign(old, { tokens: [], pw: { salt: '00', hash: '00' }, ads: { day: E.dayKey(t), n: 5, last: t - 1000 } });
+  const u = await fakeUpstash({ live_web_player: old, __meta: { goal: 100, points: 7, round: 3, buffUntil: 0, contrib: { live_web_player: 7 } } });
+  const { app } = await boot({ store: upstashStore(u.url, 'x') });
+  assert.equal(app.players.live_web_player.ads.n, 5); assert.equal(E.view(app.players.live_web_player, t).adsLeft, 0);
+  assert.equal(app.village.round, 3); assert.deepEqual(app.pruneGuests(0), []);
+  await app.close(); u.srv.close();
+});

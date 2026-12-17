@@ -1,0 +1,74 @@
+# Subtest: prune: website accounts (no guest flag) are never deleted, even idle for a year with 0 XP, also when the server is full
+ok 1 - prune: website accounts (no guest flag) are never deleted, even idle for a year with 0 XP, also when the server is full
+# Subtest: prune: guest with XP > 0 is kept; guest with an open event stream is kept
+ok 2 - prune: guest with XP > 0 is kept; guest with an open event stream is kept
+# \# OBSERVATION guest with purchases/planted crops and 0 XP pruned after 8 idle days: false
+# Subtest: prune: FINDING – a guest who bought seeds and planted (0 XP) is deleted after the idle limit
+ok 3 - prune: FINDING – a guest who bought seeds and planted (0 XP) is deleted after the idle limit
+# \# OBSERVATION guest active 2 min ago (no stream) pruned in server-full mode: false
+# Subtest: prune when full: active guest without an event stream whose last "seen" is just over 1 h old can be deleted (seen refreshes only hourly)
+ok 4 - prune when full: active guest without an event stream whose last "seen" is just over 1 h old can be deleted (seen refreshes only hourly)
+# Subtest: names: blocked number codes masked; website cannot register guest-format names
+ok 5 - names: blocked number codes masked; website cannot register guest-format names
+# Subtest: migration: an Upstash store starts from its own data only (no import of an existing players.json)
+ok 6 - migration: an Upstash store starts from its own data only (no import of an existing players.json)
+# \# first guest of the day: ["INCR","PEXPIRE"]
+# \# second guest: ["INCR"]
+# \# genuinely refused (per-IP cap) request cost: 0 []
+# \# 5th guest (global day cap 4) -> 503, commands []
+# \# 5 more refused after the cap: 0 counter commands
+# \# after restart -> 503, ["INCR"]
+# Subtest: R1: Upstash commands – success, genuinely refused per-IP request, global daily cap, restart
+ok 7 - R1: Upstash commands – success, genuinely refused per-IP request, global daily cap, restart
+# \# OBSERVATION 80 concurrent requests from 80 IPs: 28 guests created (GUEST_GLOBAL_PER_MIN=30); INCR sent: 28
+# Subtest: R1 race: concurrent /api/guest from many IPs with Upstash latency – per-minute cap (30) and the hashing guard
+ok 8 - R1 race: concurrent /api/guest from many IPs with Upstash latency – per-minute cap (30) and the hashing guard
+# \# OBSERVATION concurrent take(): 30 of 80 allowed with per-minute max 30
+# Subtest: R1 race at unit level: 80 concurrent Counters.take() with a 40 ms Redis
+ok 9 - R1 race at unit level: 80 concurrent Counters.take() with a 40 ms Redis
+# \# help-till on an untouched guest: {"status":200,"ok":true,"rewarded":false,"state":{"name":"KindTomato6461","coins":50,"xp":0,"level":1,"xpThis":0,"xpNext
+# pruned 3 idle guest account(s)
+# \# OBSERVATION chat-only guest (no saved state) pruned: true
+# \# pruned: 3 of 8 guests (expected: idle, loginonly)
+# Subtest: R3 adversarial: website accounts and guests with ANY progress are never pruned
+ok 10 - R3 adversarial: website accounts and guests with ANY progress are never pruned
+# Subtest: R4: an untouched guest that made a request a moment ago is not pruned in server-full mode; open stream protects
+ok 11 - R4: an untouched guest that made a request a moment ago is not pruned in server-full mode; open stream protects
+# \# OBSERVATION untouched guest active 5 min before, after a restart, pruned in full mode: false
+# \# invalid 1::2::3 -> key 1::2::3
+# \# invalid zz::1 -> key zz::1
+# \# invalid 1:2:3:4:5:6:7:8:9 -> key 1:2:3:4:5:6:7:8:9
+# Subtest: R4 residual: after a restart, last-seen comes from storage (written at most once a day for untouched guests)
+ok 12 - R4 residual: after a restart, last-seen comes from storage (written at most once a day for untouched guests)
+# Subtest: R5: IPv6 textual forms of one /64 give one key; /48 one key; IPv4-mapped -> IPv4
+ok 13 - R5: IPv6 textual forms of one /64 give one key; /48 one key; IPv4-mapped -> IPv4
+# \# helper waters owner plot: {"status":200,"ok":true,"rewarded":false,"coop":{"with":"BusyOtter7671","xp":2},"state":{"name":"Luc
+# \# commands at close: ["HSET"]
+# Subtest: saving: Upstash interval 30 s; dirty-only HSET; SIGTERM-style close saves; changes made BY OTHER players are saved
+ok 14 - saving: Upstash interval 30 s; dirty-only HSET; SIGTERM-style close saves; changes made BY OTHER players are saved
+# \# OBSERVATION till survived a crash within the 30 s window: false
+# Subtest: saving: a crash (no close) loses changes made since the last 30 s save (documented trade-off)
+ok 15 - saving: a crash (no close) loses changes made since the last 30 s save (documented trade-off)
+# Subtest: compat: data written by the 4134c84 server (same "players" hash, no new fields) loads; such accounts are never pruned
+ok 16 - compat: data written by the 4134c84 server (same "players" hash, no new fields) loads; such accounts are never pruned
+# Subtest: v2 N1: concurrent take() never allows more than the per-minute max (unit, 40 ms Redis)
+ok 17 - v2 N1: concurrent take() never allows more than the per-minute max (unit, 40 ms Redis)
+# \# v2: 30 of 80 concurrent guests created
+# Subtest: v2 N1: 80 concurrent HTTP /api/guest from 80 IPs with Upstash latency -> at most 30 created
+ok 18 - v2 N1: 80 concurrent HTTP /api/guest from 80 IPs with Upstash latency -> at most 30 created
+# \# adReward x7 (21 s apart): ["ok","ok","ok","ok","ok","ad_limit","ad_limit"] then: ["ad_limit"]
+# \# Upstash commands caused by 8 adReward calls (before the next save): 0
+# Subtest: v2: adReward – server limits (5/day, 20 s gap), marks the guest as touched (never pruned), costs no extra Upstash command
+ok 19 - v2: adReward – server limits (5/day, 20 s gap), marks the guest as touched (never pruned), costs no extra Upstash command
+# Subtest: v2 N3: last-seen of an untouched guest survives a normal stop
+ok 20 - v2 N3: last-seen of an untouched guest survives a normal stop
+# Subtest: v2 compat: a player record written by the live ced01a6 server (with ads field, no guest fields) loads and keeps adReward state
+ok 21 - v2 compat: a player record written by the live ced01a6 server (with ads field, no guest fields) loads and keeps adReward state
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3669.003642

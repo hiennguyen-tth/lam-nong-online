@@ -55,15 +55,15 @@
       get isRewardedSupported() { return cfg.rewarded !== false; },
       isBannerSupported: false,
       on: function (ev, cb) { log('ads.on', ev); on(ev, cb); },
-      showInterstitial: function () {
-        log('showInterstitial');
+      showInterstitial: function (pl) {
+        log('showInterstitial', pl === undefined ? null : pl);
         emit(EV.INTERSTITIAL_STATE_CHANGED, 'loading');
         if (cfg.adMode === 'fail') { setTimeout(function () { emit(EV.INTERSTITIAL_STATE_CHANGED, 'failed'); }, 50); return; }
         setTimeout(function () { rec.adOpen = 'interstitial'; emit(EV.INTERSTITIAL_STATE_CHANGED, 'opened'); }, 50);
-        if (cfg.adMode === 'auto') setTimeout(function () { rec.closeAd(); }, 1500);
+        if (cfg.adMode !== 'manual') setTimeout(function () { rec.closeAd(); }, 1500); // default: auto-close
       },
-      showRewarded: function () {
-        log('showRewarded');
+      showRewarded: function (pl) {
+        log('showRewarded', pl === undefined ? null : pl);
         emit(EV.REWARDED_STATE_CHANGED, 'loading');
         setTimeout(function () { rec.adOpen = 'rewarded'; emit(EV.REWARDED_STATE_CHANGED, 'opened'); }, 50);
         var m = cfg.rewardMode || 'full';
@@ -73,7 +73,7 @@
           else if (m === 'rewarded_then_failed') { emit(EV.REWARDED_STATE_CHANGED, 'rewarded'); emit(EV.REWARDED_STATE_CHANGED, 'failed'); }
           else if (m === 'failed') emit(EV.REWARDED_STATE_CHANGED, 'failed');
           rec.adOpen = false;
-        }, 400);
+        }, cfg.rewardHoldMs || 400);
       },
       showBanner: function () { log('showBanner'); }, hideBanner: function () {},
     },
