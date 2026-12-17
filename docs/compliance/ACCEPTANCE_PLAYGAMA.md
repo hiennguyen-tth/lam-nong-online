@@ -166,6 +166,10 @@ Server code only (`src/limits.js`, `src/auth.js`, `src/app.js`); the zip content
 | R4 | last-seen refreshed only hourly | refreshed on every authenticated request in RAM (persisted with normal saves, alone at most once/day) | `test/guest-abuse.test.js`; reviewer test now reports "pruned: false" |
 | R5 | IPv6 textual keys | addresses expanded (incl. `::ffff:` IPv4-mapped, brackets, zone ids) before /64 and /48 grouping | `test/guest-abuse.test.js`; reviewer test now reports 1 key for 40 addresses |
 
+Full `run_all.sh` on `07377f5`: **overall PASS** – `npm test` 71 passed / 0 failed (60 builder + 3 new server tests +
+8 reviewer tests picked up by `node --test`), browser suites 123 + 20 + 15 + 7 + 12 + 39 + 20 + 7 + 16 = **259 passed /
+0 failed**, 0 unexpected console errors, 0 requests outside archive + API; zip unchanged in content (55 files).
+
 Reviewer's `tests/playgama-review/server_review.test.js` (not edited): 8 passed. Its observation lines changed as
 expected. One line no longer measures a refusal: it pre-fills a per-IP counter in its fake Redis, but per-IP limits are
 RAM-only now, so that request is accepted (200) and costs 1 `INCR`.
