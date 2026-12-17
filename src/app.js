@@ -6,6 +6,7 @@ const zlib = require('node:zlib');
 const C = require('./game/config');
 const E = require('./game/engine');
 const A = require('./auth');
+const { clean: cleanChat } = require('./game/profanity');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
@@ -292,6 +293,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
       case 'sell': r = E.sell(me, b); break;
       case 'expand': r = E.expand(me); break;
       case 'till': r = E.till(me, b); break;
+      case 'adReward': r = E.adReward(me, t); break;
       case 'helpWater': case 'helpTill': case 'helpHarvest': {
         const n = typeof b.user === 'string' ? byLower.get(b.user.toLowerCase()) : null;
         const o = n && players[n];
@@ -321,10 +323,11 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
       case 'chat': {
         const text = typeof b.text === 'string' ? b.text.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, C.CHAT_MAX) : '';
         if (!text) return { error: 'bad_request' };
+        const shown = cleanChat(text);
         const last = lastChat.get(me.name);
         if (last && (t - last.t < 2000 || (last.text === text && t - last.t < 15000))) return { error: 'chat_too_fast' };
         lastChat.set(me.name, { t, text });
-        const msg = { from: me.name, text, t }; chatLog.push(msg); if (chatLog.length > C.CHAT_HISTORY) chatLog.shift();
+        const msg = { from: me.name, text: shown, t }; chatLog.push(msg); if (chatLog.length > C.CHAT_HISTORY) chatLog.shift();
         broadcast('chat', msg);
         return { ok: true };
       }

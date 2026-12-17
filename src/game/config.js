@@ -43,6 +43,9 @@ module.exports = {
   AOI_RADIUS: 70,            // chỉ gửi vị trí người chơi trong bán kính này (đơn vị thế giới)
   AOI_MAX: 30,               // tối đa 30 người gần nhất mỗi lần gửi
   PRESENCE_STALE_MS: 30_000,
+  AD_REWARD_COINS: 20,       // xem hết 1 quảng cáo có thưởng (chỉ bản trên cổng game) → +20 xu
+  AD_REWARD_DAILY: 5,        // tối đa 5 lần / ngày (UTC) / người
+  AD_REWARD_GAP_MS: 20_000,  // 2 lần nhận cách nhau ≥ 20 giây (một quảng cáo không ngắn hơn thế)
   // level n cần XP tích lũy = 10 * n * (n-1)  → lv2=20, lv3=60, lv5=200, lv8=560
   xpForLevel: (n) => 10 * n * (n - 1),
   // phí mở thêm ô: ô thứ k (k>=START_PLOTS+1) giá 40*(k-START_PLOTS)

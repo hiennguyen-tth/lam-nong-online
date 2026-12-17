@@ -6,13 +6,20 @@
   const T = (k, p) => (window.I18N ? window.I18N.t(k, p) : k);
   const PANELS = ['shop', 'barn', 'village', 'map', 'friends', 'chat'];
   const cropName = (k) => { const v = T('crop_' + k); return v === 'crop_' + k ? (cfg && cfg.crops[k] ? cfg.crops[k].name : k) : v; };
-  const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* chế độ riêng tư */ } } };
+  const SAVE_KEYS = ['ln_token', 'ln_lang', 'ln_mute', 'ln_walk', 'ln_moved', 'ln_progress'];
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* chế độ riêng tư */ } if (window.PortalAds && SAVE_KEYS.includes(k)) window.PortalAds.save(k, v); },
+  };
   let village = null, mapC = null, panel = null, token = store.get('ln_token'), cfg = null, st = null, es = null, offset = 0, sel = null, visiting = null, visitFarm = null, retry = 1000;
   // ----- Quảng cáo của cổng game (chỉ có ở bản build cổng game; trên website không có PortalAds nên mọi thứ là no-op) -----
   const PA = window.PortalAds || null, T0 = Date.now(); let lastAd = 0, sells = 0, adPaused = false;
-  async function adBreak(reason) { // chỉ ở điểm nghỉ tự nhiên; không trong 60 giây đầu; tối đa 1 lần / 3 phút
+  let startAdDone = false;
+  async function adBreak(reason) { // chỉ ở điểm nghỉ tự nhiên, không bao giờ theo hẹn giờ
     if (!PA || !st || adPaused) return; const now = Date.now();
-    if (now - T0 < 60000 || now - lastAd < 180000) return; lastAd = now;
+    if (reason === 'game_start') { if (startAdDone) return; startAdDone = true; } // một lần khi vào game (điểm nghỉ trước khi chơi)
+    else if (!PA.selfThrottle && (now - T0 < 60000 || now - lastAd < 180000)) return; // cổng tự giới hạn thì để cổng lo
+    lastAd = now;
     try { await PA.interstitial(reason); } catch { /* không có quảng cáo cũng không sao */ }
   }
   let lastOnline = [], F = null, use2d = false, unread = 0, lastLevel = 0, toastT = 0, muted = store.get('ln_mute') === '1', actx = null;
@@ -90,6 +97,12 @@
   // ----- Khởi động / tài khoản -----
   async function boot() {
     if (window.I18N) await window.I18N.ready;
+    if (PA && !token) { // bản cổng game: khôi phục phiên/cài đặt từ kho lưu trữ của cổng (nếu localStorage bị xoá)
+      const vals = await Promise.race([PA.load(SAVE_KEYS), new Promise((r) => setTimeout(() => r(null), 3000))]);
+      if (Array.isArray(vals)) SAVE_KEYS.forEach((k, i) => { const v = vals[i]; if (v != null && v !== '' && store.get(k) == null) { try { localStorage.setItem(k, v); } catch { /* */ } } });
+      token = store.get('ln_token'); muted = store.get('ln_mute') === '1'; paintSound();
+      const lang = store.get('ln_lang'); if (lang && window.I18N && window.I18N.lang !== lang) window.I18N.set(lang, false);
+    }
     cfg = await api('/api/config');
     if (!cfg.crops) { cfg = null; setTimeout(boot, 4000); return; }
     if (PA) PA.loadingDone();
@@ -112,6 +125,7 @@
     if (F) { F.setMe(st.name); F.setMode('game'); }
     apply(me.state); if (F) loadWorld(true); renderVillage(me.village); renderOnline(me.online); $('chatlog').textContent = ''; me.chat.forEach((m) => addChat(m, true)); unread = 0; paintBadges();
     connect(); loadBoard(); layout(); window.scrollTo(0, 0); if (PA) PA.gameplayStart();
+    setTimeout(() => adBreak('game_start'), 1200); // quảng cáo xen kẽ trước khi bắt đầu chơi (chỉ bản cổng game)
   }
   async function connect() {
     if (es) es.close();
@@ -146,10 +160,34 @@
     if (s.coins !== prevCoins) { const c = $('hud-coins').parentElement; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
     if (lastLevel && s.level > lastLevel) { toast(T('levelup', { n: s.level })); sfx('level'); setTimeout(() => adBreak('level_up'), 1500); }
     lastLevel = s.level;
+    saveProgress(s); paintReward();
     if (!sel || !(s.seeds[sel] > 0)) sel = Object.keys(cfg.crops).find((k) => s.seeds[k] > 0) || null;
     renderSeedbar(); renderBarn(); renderShop(); renderGive(); paintBadges();
     const b = $('btn-expand'); b.hidden = s.nextPlotPrice == null; b.disabled = s.coins < s.nextPlotPrice; b.textContent = T('expand', { p: s.nextPlotPrice });
     if (!visiting || F) syncView();
+  }
+  let progT = 0, progLast = '';
+  function saveProgress(s) { // ảnh chụp tiến trình (tiến trình thật nằm trên máy chủ) – để cổng game thấy game có lưu
+    const v = JSON.stringify({ name: s.name, level: s.level, xp: s.xp, coins: s.coins, plots: s.plots.length, t: s.serverNow });
+    const key = v.replace(/,"t":\d+/, ''); if (key === progLast || Date.now() - progT < 3000) return;
+    progLast = key; progT = Date.now(); store.set('ln_progress', v);
+  }
+  function paintReward() {
+    const b = $('btn-reward'); if (!b) return; const on = !!(PA && PA.hasRewarded && st);
+    b.hidden = !on; $('shop-reward').hidden = !on; if (!on) return;
+    const left = st.adsLeft == null ? 5 : st.adsLeft; b.disabled = left <= 0 || adBusy; $('shop-reward-btn').disabled = b.disabled;
+    $('reward-left').textContent = T('reward_left', { n: left });
+  }
+  let adBusy = false;
+  async function watchReward() {
+    if (!PA || !st || adBusy) return; if ((st.adsLeft ?? 5) <= 0) return say('ad_limit');
+    adBusy = true; paintReward();
+    let done = false; try { done = await PA.rewarded('coins'); } catch { done = false; }
+    adBusy = false;
+    if (!done) { paintReward(); toast(T('reward_skipped'), true); return; }
+    const r = await api('/api/action', { type: 'adReward' });
+    if (r.error) { paintReward(); return say(r.error); }
+    sfx('coin'); toast(T('reward_got', { n: r.gain })); if (F) F.floatAbove('+' + r.gain + '🪙', 'gold'); apply(r.state);
   }
   function paintBadges() {
     const n = st ? Object.values(st.produce).reduce((a, x) => a + (x || 0), 0) : 0;
@@ -389,14 +427,14 @@
   function openPanel(name) {
     if (!st || !PANELS.includes(name)) return;
     if (panel === name) return closePanel();
-    panel = name; $('sheet').hidden = false; $('game').classList.add('sheet-open'); $('sheet-title').textContent = T('title_' + name);
+    panel = name; $('sheet').hidden = false; $('game').classList.add('sheet-open'); document.body.classList.add('sheet-open'); $('sheet-title').textContent = T('title_' + name);
     document.querySelectorAll('#sheet section[data-panel]').forEach((s) => (s.hidden = s.dataset.panel !== name));
     document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('sel', b.dataset.panel === name));
     if (name === 'map') loadMap(); if (name === 'friends') loadBoard();
     if (name === 'chat') { unread = 0; paintBadges(); const l = $('chatlog'); l.scrollTop = l.scrollHeight; }
     layout();
   }
-  function closePanel() { panel = null; $('sheet').hidden = true; $('game').classList.remove('sheet-open'); document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('sel')); layout(); }
+  function closePanel() { panel = null; $('sheet').hidden = true; $('game').classList.remove('sheet-open'); document.body.classList.remove('sheet-open'); document.querySelectorAll('#nav button').forEach((b) => b.classList.remove('sel')); layout(); }
 
   // ----- Bản đồ làng -----
   const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0); };
@@ -456,6 +494,7 @@
   $('btn-register').addEventListener('click', () => { if ($('auth').reportValidity()) auth('register'); });
   $('btn-logout').addEventListener('click', () => logout());
   $('btn-home').addEventListener('click', home);
+  $('btn-reward').addEventListener('click', watchReward); $('shop-reward-btn').addEventListener('click', watchReward);
   $('btn-sound').addEventListener('click', () => { muted = !muted; store.set('ln_mute', muted ? '1' : null); paintSound(); sfx('tap'); });
   $('btn-expand').addEventListener('click', () => act({ type: 'expand' }, () => { sfx('level'); toast(T('expanded')); }));
   $('sheet-close').addEventListener('click', closePanel);
@@ -481,7 +520,8 @@
     resume: () => { adPaused = false; try { if (actx) actx.resume(); } catch { /* */ } if (F) F.start(); },
   });
   if (window.I18N) { document.querySelectorAll('select.lang-sel').forEach((s) => window.I18N.picker(s)); if (F) F.setFormat(fmt); }
-  window.addEventListener('i18n:change', () => { // đổi ngôn ngữ: vẽ lại mọi phần chữ do JS tạo
+  window.addEventListener('i18n:change', (e) => { // đổi ngôn ngữ: vẽ lại mọi phần chữ do JS tạo
+    if (PA && e.detail) PA.save('ln_lang', e.detail);
     if (F) F.setFormat(fmt);
     if (use2d) $('loader').textContent = T('no3d');
     if (!st) return;

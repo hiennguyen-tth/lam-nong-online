@@ -103,3 +103,30 @@ test('vị trí nhân vật: kiểm tra đầu vào, gửi theo vùng quan tâm 
   assert.ok(limited, 'giới hạn tần suất gửi vị trí');
   s1.close(); s3.close(); await app.close();
 });
+
+test('thưởng xem quảng cáo: +20 xu, tối đa 5 lần/ngày, cách nhau ≥20 giây, sang ngày mới mở lại', async () => {
+  const p = P('ad'); const c0 = p.coins; let t = Date.UTC(2026, 11, 17, 1);
+  const r = E.adReward(p, t); assert.ok(r.ok); assert.equal(p.coins, c0 + C.AD_REWARD_COINS); assert.equal(r.left, C.AD_REWARD_DAILY - 1);
+  assert.equal(E.adReward(p, t + 1000).error, 'rate_limited', 'quá nhanh sau lần trước');
+  for (let i = 1; i < C.AD_REWARD_DAILY; i++) assert.ok(E.adReward(p, (t += C.AD_REWARD_GAP_MS)).ok);
+  assert.equal(E.adReward(p, (t += C.AD_REWARD_GAP_MS)).error, 'ad_limit');
+  assert.equal(p.coins, c0 + C.AD_REWARD_COINS * C.AD_REWARD_DAILY); assert.equal(E.view(p, t).adsLeft, 0);
+  assert.ok(E.adReward(p, t + 24 * 3600_000).ok, 'ngày mới');
+  const { app, call } = await boot();
+  const tok = (await call('/api/register', { name: 'adwatch', password: 'longenough1' })).token;
+  const a = await call('/api/action', { type: 'adReward' }, tok); assert.ok(a.ok); assert.equal(a.state.coins, C.START_COINS + 20); assert.equal(a.state.adsLeft, 4);
+  assert.equal((await call('/api/action', { type: 'adReward' }, tok)).error, 'rate_limited');
+  await app.close();
+});
+
+test('chat: lọc từ tục cơ bản nhiều ngôn ngữ, không che chữ thường', async () => {
+  const { clean } = require('../src/game/profanity');
+  for (const bad of ['fuck you', 'Fucking hell', 'đéo biết', 'Scheiße!', 'иди нахуй', '你他妈的', '씨발', 'puta madre']) assert.notEqual(clean(bad), bad, bad);
+  for (const ok of ['hello friend', 'classic farming', 'Shitake? no: shiitake', 'cà rốt ngon', 'Spaß', 'Привет', '你好', 'analysis', 'scunthorpe']) assert.equal(clean(ok), ok, ok);
+  const { app, call, base } = await boot();
+  const tok = (await call('/api/register', { name: 'chatty', password: 'longenough1' })).token;
+  const st = await openStream(base, (await call('/api/ticket', {}, tok)).ticket); await wait(60);
+  assert.ok((await call('/api/action', { type: 'chat', text: 'what the fuck' }, tok)).ok); await wait(60);
+  const m = st.events.find((e) => e.ev === 'chat'); assert.equal(m.data.text, 'what the ****');
+  st.close(); await app.close();
+});

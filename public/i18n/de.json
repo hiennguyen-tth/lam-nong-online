@@ -208,5 +208,12 @@
   "cant_plant_friend": "Du kannst nur auf deinem eigenen Land säen.",
   "lot_mine": "🏡 Meine Farm",
   "err_already_tilled": "Schon gehackt.",
-  "feat6_html": "<strong>Dein eigener Farmer</strong>: Spaziere durchs Dorf, besuche das Land deiner Nachbarn, hilf beim Hacken, Gießen und Ernten und arbeitet Seite an Seite für einen Bonus."
+  "feat6_html": "<strong>Dein eigener Farmer</strong>: Spaziere durchs Dorf, besuche das Land deiner Nachbarn, hilf beim Hacken, Gießen und Ernten und arbeitet Seite an Seite für einen Bonus.",
+  "reward_aria": "Werbung ansehen für +20 Münzen",
+  "reward_title": "🎬 Gratis-Münzen",
+  "reward_btn": "Werbung · +20🪙",
+  "reward_left": "Heute noch {n}",
+  "reward_got": "Danke fürs Ansehen! +{n}🪙",
+  "reward_skipped": "Werbung zu früh geschlossen – diesmal keine Belohnung.",
+  "err_ad_limit": "Du hast heute alle Werbe-Belohnungen genutzt. Komm morgen wieder!"
 }
