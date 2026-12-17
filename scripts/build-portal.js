@@ -48,5 +48,7 @@ fs.writeFileSync(path.join(out, 'index.html'), html);
 const pol = path.join(out, 'chinh-sach.html');
 fs.writeFileSync(pol, fs.readFileSync(pol, 'utf8').replaceAll('%BASE_URL%', apiBase).replace(/<link rel="canonical"[^>]*>/, '').replace(/href="\/"/g, 'href="index.html"')
   .replace(/ · <a href="\/lien-he\.html">[^<]*<\/a>/g, '').replace(/(src|href)="\/(?!\/)/g, '$1="'));
+// Playgama: own build layer (Bridge SDK inside the archive, guest play, offline mode, recorded audio, icons, ...)
+if (target === 'playgama') require('./build-playgama')(out, { apiBase });
 const count = (d) => fs.readdirSync(d, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? count(path.join(d, e.name)) : 1), 0);
 console.log(`built dist/${target} (${count(out)} files, API ${apiBase})`);

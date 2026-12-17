@@ -1,0 +1,3 @@
+@playgama/bridge 2.5.3 (npm, LGPL-3.0-or-later), dist/playgama-bridge.js unmodified
+sha256 8b96f22ebdd984d57f799b1b8c3bd0f7e4d934e0796608ba9e2b3e45d6cea82a
+source https://registry.npmjs.org/@playgama/bridge/-/bridge-2.5.3.tgz

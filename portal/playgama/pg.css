@@ -1,0 +1,39 @@
+/* Farm Village Online – Playgama build only (loaded after bridge.initialize(), with style.css) */
+/* icons drawn by pg-ui.js instead of emoji (4.3.2) */
+.pgi{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.18em;line-height:1;flex:none}
+.pgi svg{width:100%;height:100%;display:block;overflow:visible}
+.pgi-t{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;margin:-1px!important;padding:0!important;border:0!important}
+.seed .em .pgi,.nav button>span .pgi{width:1.5rem;height:1.5rem}
+.tile .pgi{width:1.05em;height:1.05em}
+/* no text selection / callout on long press (self-check 5) */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* joystick: by bridge.device.type, not by the pointer (1.5.3, 1.4.x) */
+html.pg-desktop .joy{display:none!important}
+html.pg-touch .joy:not([hidden]){display:block!important}
+html.pg-touch .stage:has(.sheet-open) .joy{display:none!important}
+/* title card */
+.pg-card .pg-status{min-height:2.6em;margin:.2rem 0 .6rem;font-weight:700;line-height:1.3}
+.pg-card .auth-btns{display:flex;justify-content:center}
+.pg-card #pg-play{min-width:60%}
+.pg-card #pg-offline{margin:.6rem auto 0;display:flex}
+.pg-card #pg-offline[hidden]{display:none}
+.linkish{background:none;border:0;padding:.2rem 0;color:var(--ink);text-decoration:underline;font:700 .85rem var(--body);cursor:pointer;opacity:.85}
+/* preset chat phrases */
+.pg-phrases{display:flex;flex-wrap:wrap;gap:.4rem;padding:.5rem 0}
+.pg-phrases .btn{font-size:.85rem;padding:.4rem .7rem}
+/* offline badge */
+#pg-offline-bar[hidden]{display:none}
+/* privacy & credits dialog */
+.pg-modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0006;padding:12px}
+.pg-modal[hidden]{display:none}
+.pg-modal .card{max-width:min(560px,100%);max-height:calc(100% - 24px);overflow:auto;-webkit-user-select:text;user-select:text}
+.pg-modal h2{margin-top:0}
+.pg-modal p{line-height:1.45;font-size:.92rem}
+.pg-modal .pg-cred{font-size:.8rem;opacity:.85}
+.emotes .linkish{display:block;margin-top:.5rem}
+/* icons on coloured pills / buttons keep the text colour (contrast) */
+.pl .pgi svg,.btn .pgi svg,.toast .pgi svg,.ft .pgi svg{color:inherit!important}
+/* the visit / offline bars and toasts must not sit under the side panel (1.6: no overlapping elements) */
+@media (min-width:761px){.sheet-open .notices{left:calc((100% - 404px)/2);max-width:calc(100% - 424px)}}
+@media (max-height:520px) and (orientation:landscape){.sheet-open .notices{left:calc((100% - 356px)/2);max-width:calc(100% - 370px)}}
+.hint .pgi svg{color:inherit!important}
