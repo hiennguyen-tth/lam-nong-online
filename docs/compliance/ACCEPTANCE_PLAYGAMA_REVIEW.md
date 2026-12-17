@@ -263,3 +263,98 @@ Other checks, all done by me:
 * The real Upstash service: I counted commands against my own REST stand-in, not real Upstash.
 * The actual live data or traffic volume: the estimates above are worst cases and per-attacker figures.
 * Hidden-tab audio, translation quality, and the music mirror's byte identity (unchanged from the first review).
+
+---
+
+# Re-review of 07377f5 (server fixes for R1–R5) – 2026-12-17
+
+Scope: `07377f5` (server code) and `7433b9f` (docs), on top of `96cabd4`. I trusted nothing in the builder's report.
+I did not edit builder code, push, or deploy. My tests: `tests/playgama-review/server_review.test.js`, now 16 tests.
+They were rewritten and extended for this round. In particular, the "refused request" test now drives a real per-IP
+refusal instead of pre-filling a Redis counter. Evidence: `evidence/rereview2_*`.
+
+## Verdict: **ACCEPTED for deploying the server branch** (with the follow-ups below)
+
+* R1, R3 and R5 are fixed, and I verified each one myself. R4 is fixed for the live case; a narrow residual remains
+  (N3).
+* The Upstash command budget now fits Upstash Free with a large margin.
+* No path deletes website accounts, guests with progress, or online/active guests.
+* The branch reads the data the current live server writes to Upstash. The only key added next to the `players`
+  hash is the `lim:*` counter.
+* There is one new MEDIUM finding (N1, a concurrency race in the guest limits). It does not block the deploy: the
+  persisted daily cap still bounds it, and it costs no extra Upstash commands beyond one per guest created.
+* Deploying soon is actually advisable. The live server (code `4134c84`, Upstash since 17:48) still saves every 5 s,
+  which is about 518k commands/month under 24/7 activity, above the Free quota. This branch saves every 30 s.
+
+The zip and the website are unchanged:
+
+* The `dist/farm-village-playgama.zip` content is identical to the zip accepted in the previous round (`diff -r`).
+* `portal/`, `scripts/` and `public/` have no changes since `8448d65`. `public/` has no diff versus `4134c84`.
+* The other 4 portal targets are identical (`targets_unchanged` PASS).
+* `src/game/engine.js` has no diff versus `4134c84`.
+
+## Fix verification (my measurements, fake Upstash REST that counts commands)
+
+| Old | Status | Evidence (`server_review.test.js`) |
+|---|---|---|
+| R1 command amplification | **FIXED** | 1st guest of the day = `INCR` + `PEXPIRE`; each further guest = 1 `INCR`. A request genuinely refused by the per-IP cap (3rd guest from one IP, `GUEST_PER_IP_DAY=2`) sends **0** commands. The request that hits the global daily cap sends 0 (the RAM count already reached it). 5 more refusals send 0 counter commands. After a restart, the daily cap still holds (1 `INCR`, then refused). Per-IP, per-net and per-minute rules live in RAM only (reset on restart; the daily total on Redis bounds them). |
+| R3 prune "progress" | **FIXED** | Adversarial run with `pruneGuests(0)` after 400 days. Never pruned: the untouched website account; guests who only bought, only tilled, or planted; the guest helped by another player (`helpTill` on its plot); the helper. Pruned: only the untouched idle guest, the login-only guest, and the chat-only guest (chat saves no farm state; see N4). Older tests also pass (year-idle website account; XP > 0; open event stream; `pruneGuests(-1)`). |
+| R4 active guest pruned | **FIXED (live)**, residual N3 | `seen` is updated on every authenticated request. A guest active 2 min ago with no stream is not pruned in full mode (1 h). |
+| R5 IPv6 keys | **FIXED** | One key per /64 for 6 spellings: compressed, upper case, zero-padded, `[..]`, embedded IPv4 tail. One key per /48 across compressed forms. `::ffff:1.2.3.4` and `::ffff:0102:0304` both map to `1.2.3.4` (/24 for the net key). Invalid strings fall back to the raw string. With `TRUST_PROXY_HOPS=1` that is the address Render's proxy appends, so clients cannot choose it. |
+
+## Saving / data-loss review (30 s Upstash interval, dirty-only `HSET`)
+
+* **SIGTERM (Render deploy, spin-down):**
+  * `server.js` runs `app.close()`, which ends the streams, closes the connections and flushes.
+  * Measured: the stop produced one `HSET`, and after a restart the owner's plot equals what the helper left.
+* **Changes made by other players:** `helpWater`, `helpTill`, `helpHarvest`, coop partners and the silo
+  (`metaDirty`) mark the affected player or the village dirty (code `src/app.js:363,373,400`). The helper test above
+  confirms the owner's record is saved.
+* **Crash, OOM or kill (no SIGTERM):** changes since the last save are lost — up to 30 s now, against 5 s before.
+  Measured: a `till` was lost when the server "crashed" inside the window. The trade-off is documented in the README.
+  Render normally stops services with SIGTERM.
+* **Concurrent writers (N2):** the server assumes it is the only writer.
+  * If a deploy runs the old and the new instance at the same time, the new instance loads `HGETALL` at start.
+  * Anything the old instance saves after that (its final SIGTERM flush included) lands in Redis but not in the new
+    instance's RAM. The next save of the same player from the new instance overwrites it.
+  * This existed before this branch. The 30 s interval widens the window from about 5 s to about 30 s plus the
+    overlap.
+  * Whether and how long Render overlaps instances on this service was NOT verified here.
+* **A flush in flight at shutdown:** `close()` resets `saving` and flushes again, so two `HSET`s can race. If the
+  earlier one fails, its names are re-added to `dirty` after the final flush and are lost. This also existed before
+  the branch and needs Upstash to fail exactly at shutdown.
+
+## New findings
+
+| # | Severity | Finding | Evidence | Location |
+|---|---|---|---|---|
+| N1 | MEDIUM (non-blocking) | **Race in `Counters.take()` with Upstash.** All RAM rules are checked first, then the code awaits `INCR` before incrementing the RAM counters. Concurrent requests therefore all pass the per-IP, per-net and per-minute checks. Unit test: 80 concurrent `take()` calls with a 40 ms Redis → **80/80 allowed** (per-minute max 30). Over HTTP: 80 concurrent requests from 80 IPs → 30 and 52 created in two runs. The `hashing >= 4` guard is bypassed the same way, which queues many scrypt hashes (CPU spike, not memory: libuv runs 4 at a time). Bounded by the Redis daily cap (1500) and the 10/min per-IP auth limit. Commands stay at 1 `INCR` per allowed request. **Fix:** increment or reserve the RAM counters synchronously before the `await`, and release on refusal. With the file store there is no `await`, so no race. | `server_review.test.js` "R1 race…" | `src/limits.js` `take()`, `src/app.js:243-254` |
+| N2 | LOW / NVH | **Two instances during a deploy can overwrite each other** (see above). Existed before; the 30 s interval widens it. If Render overlaps instances on deploy, consider a version check or a final re-read. | code review | `src/app.js:483-490` |
+| N3 | LOW | **After a restart, `seen` comes from storage.** For an untouched guest that is written at most once a day (`seenSaved`), and `close()` does not persist the in-RAM value. So right after a restart, in server-full mode, an untouched guest active minutes before can be pruned. Only guests with no progress are affected: they lose just their generated name, and the client creates a new guest. | `server_review.test.js` "R4 residual" (pruned = true) | `src/app.js:131-132` |
+| N4 | INFO | **Chat-only guests count as untouched.** They are pruned like idle guests. Their name can later be issued to a new guest while the old chat lines (RAM, last 50) still show it. | test R3 | `src/app.js:383-390` |
+| N5 | INFO | **README budget caveats.** One `HSET` covers at most 50 changed players, so the "someone playing 24/7" figure (86k/month) scales with ceil(active players/50) per 30 s. A login marks the player dirty (one `HSET` within 30 s, batched), so it is not 0 as the table says. With Render spin-ups, `HGETALL` loads all players each time (fine on commands, larger on bandwidth as accounts grow). The worst case of about 131k/month still holds for ≤ 50 concurrently active players. | code review | `docs/playgama/README.md` budget table |
+
+**Live compatibility check:**
+
+* Key names, hash layout, `__meta` and the player JSON written by `4134c84` are unchanged.
+* The branch only adds the fields `guest`, `seen`, `seenSaved` and `touched`, plus `lim:*` counter keys with a TTL.
+* Old records load. Records without `guest` are never pruned (test "compat").
+* A rollback to `4134c84` would ignore the new fields. Guests would remain normal accounts on the old server.
+
+## Real counts (this round)
+
+* `npm test`: **79 passed / 0 failed**. That is the builder's `test/` with 63 tests (run alone: 63/63) plus my 16.
+* Builder `bash tests/playgama/run_all.sh`: **overall PASS**. Browser suites total **259 passed / 0 failed**:
+  smoke 123, offline 20, ads 15, storage 7, names_chat 12, lang 39, real_bridge 20, oldserver 7, bridge_init 16.
+  Build, scan, `targets_unchanged` and `equivalence` OK. It ran in the background while I polled in the foreground,
+  because it takes longer than the 10-minute foreground limit.
+* My `server_review.test.js`: **16 passed / 0 failed** (observations N1, N3, N4 and the crash trade-off printed).
+* My `review_pw.py` `guest`, `inject`, `mid` and `down` scenarios against this server: **28 passed / 0 failed**.
+
+## Not verified
+
+* The real Upstash service and the live command counts: I counted against my own REST stand-in. Watch the Upstash
+  usage page after the deploy.
+* Render's shutdown grace period and any instance overlap during a deploy (N2).
+* The live data contents. Compatibility was checked against `4134c84`'s code, not against a dump of the live
+  database.

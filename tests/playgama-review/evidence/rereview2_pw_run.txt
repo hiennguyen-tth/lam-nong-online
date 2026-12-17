@@ -1,0 +1,37 @@
+=== guest
+PASS guest: 10/min auth limit applies to /api/guest (11th+ -> 429)
+PASS guest: client cannot choose the guest name
+PASS guest: GET /api/guest not served as guest creation
+PASS guest (F4 fix): 40 rapid requests from 40 distinct /64s -> at most 30 accounts (global per-minute cap), rest 503 busy / 429
+=== guest done in 1s
+=== inject
+PASS inject: website account with an unsafe name registered by HTTP
+PASS inject: website cannot register a guest-format name (HappyPony1488)
+PASS inject: website cannot register any guest-format name (HappyPony2345)
+PASS inject: unsafe website name never shown (all panels, labels, attributes, en+vi)
+PASS inject: free chat text never shown
+PASS inject: unsafe name is displayed masked ('Farmer #nnnn')
+PASS inject: preset phrase from the website player is shown
+PASS inject: look-alike website name 'happypony1488' never shown
+PASS emoji: online list items have no emoji list marker (CSS list-style)
+PASS inject: no page errors
+=== inject done in 93s
+=== mid
+PASS mid: start online
+PASS mid: action while server down shows a message (no crash)
+PASS mid: UI still responds (panel opens) while the server is down
+PASS mid: after the server returns, real taps reach the server again
+PASS mid: event stream reconnected (another player's phrase arrives live after the restart)
+PASS mid: no page errors / unexpected console errors
+=== mid done in 33s
+=== down
+PASS server down: title shows a status message, not a dead screen
+PASS server down: 'Play offline' appears within 15 s
+PASS server down: Play offline -> game
+PASS offline: real tap plants (local engine)
+PASS offline: badge visible
+PASS server back: 'Connect to the village' switches online without reload
+PASS server back: online name is safe
+PASS server down: no errors besides the refused connections
+=== down done in 20s
+# review: 28 passed, 0 failed

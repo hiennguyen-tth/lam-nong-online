@@ -1,0 +1,16 @@
+build rc=0 0s 
+scan rc=0 0s 
+npm_test rc=0 15s # pass 79 # fail 0 
+targets_unchanged rc=0 0s PASS targets unchanged {"public_diff": "none", "gamemonetize": {"files": 30, "identical": true}, "gamedistribution": {"files": 30, "identical": true}, "crazygames": {"files": 30, "identical": true}, "generic": {"files": 30, "identical": true}} 
+equivalence rc=0 0s PASS equivalence: 55 files compared, differences beyond the API address: [] 
+pg_smoke rc=0 186s {"name": "smoke", "passed": 123, "failed": 0, "na": 0, "console_errors": 0, "expected_console": 0, "network_violations": 0, "requests": 489, "hosts": ["127.0.0.1:39170", "127.0.0.1:46429"]} 
+pg_offline rc=0 182s {"name": "offline", "passed": 20, "failed": 0, "na": 0, "console_errors": 0, "expected_console": 40, "network_violations": 0, "requests": 230, "hosts": ["127.0.0.1:38659", "127.0.0.1:39170"]} 
+pg_ads rc=0 83s {"name": "ads", "passed": 15, "failed": 0, "na": 0, "console_errors": 0, "expected_console": 0, "network_violations": 0, "requests": 225, "hosts": ["127.0.0.1:39170", "127.0.0.1:46437"]} 
+pg_storage rc=0 135s {"name": "storage", "passed": 7, "failed": 0, "na": 0, "console_errors": 0, "expected_console": 0, "network_violations": 0, "requests": 242, "hosts": ["127.0.0.1:39170", "127.0.0.1:50837"]} 
+pg_names_chat rc=0 51s {"name": "names_chat", "passed": 12, "failed": 0, "na": 0, "console_errors": 0, "expected_console": 0, "network_violations": 0, "requests": 58, "hosts": ["127.0.0.1:34417", "127.0.0.1:39170"]} 
+pg_lang rc=0 635s {"name": "lang", "passed": 39, "failed": 0, "na": 0, "console_errors": 0, "expected_console": 0, "network_violations": 0, "requests": 1322, "hosts": ["127.0.0.1:35875", "127.0.0.1:39170"]} 
+pg_real_bridge rc=0 63s {"name": "real_bridge", "passed": 20, "failed": 0, "na": 0, "console_errors": 0, "expected_console": 0, "network_violations": 0, "requests": 182, "hosts": ["127.0.0.1:36317", "127.0.0.1:39170"]} 
+pg_oldserver rc=0 36s {"name": "oldserver", "passed": 7, "failed": 0, "na": 0, "console_errors": 0, "expected_console": 1, "network_violations": 0, "requests": 91, "hosts": ["127.0.0.1:35971", "127.0.0.1:39170"]} 
+pg_bridge_init rc=0 83s {"name": "bridge_init", "passed": 16, "failed": 0, "na": 0, "console_errors": 0, "expected_console": 0, "network_violations": 0, "requests": 137, "hosts": ["127.0.0.1:39170", "127.0.0.1:43599"]} 
+overall: PASS
+EXIT 0

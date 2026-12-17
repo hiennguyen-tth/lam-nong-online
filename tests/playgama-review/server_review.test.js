@@ -19,7 +19,7 @@ async function boot({ store, env = {}, clock } = {}) {
   return { app, call, base };
 }
 // own Upstash REST stand-in: counts every command the server sends
-function fakeUpstash(seed = {}) {
+function fakeUpstash(seed = {}, latencyMs = 0) {
   const h = new Map(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)])), kv = new Map(), cmds = [];
   const srv = http.createServer((req, res) => {
     let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => {
@@ -29,7 +29,7 @@ function fakeUpstash(seed = {}) {
       else if (cmd === 'HDEL') { for (const k of a.slice(1)) h.delete(k); result = 1; }
       else if (cmd === 'INCR') { kv.set(a[0], (kv.get(a[0]) || 0) + 1); result = kv.get(a[0]); }
       else if (cmd === 'PEXPIRE') result = 1;
-      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ result }));
+      setTimeout(() => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ result })); }, latencyMs);
     });
   });
   return new Promise((r) => srv.listen(0, '127.0.0.1', () => r({ srv, h, kv, cmds, url: `http://127.0.0.1:${srv.address().port}` })));
@@ -90,38 +90,6 @@ test('prune when full: active guest without an event stream whose last "seen" is
   await app.close();
 });
 
-test('Upstash: commands per /api/guest request, and from ONE IPv4 address hammering after its daily cap', async () => {
-  const u = await fakeUpstash();
-  const { app, call } = await boot({ store: upstashStore(u.url, 'x') });
-  const base = u.cmds.length;
-  const ok = await call('/api/guest', {}, { ip: '10.6.0.1' });
-  assert.equal(ok.status, 200);
-  const perGuest = u.cmds.length - base;
-  console.log(`# commands for one successful guest (first of its windows): ${perGuest} -> ${JSON.stringify(u.cmds.slice(base))}`);
-  // exhaust the per-IP day counter for 10.6.0.2 directly in the fake Redis, then measure a rejected request
-  for (const k of u.kv.keys()) if (k.includes('g:ip:10.6.0.1')) u.kv.set(k.replace('10.6.0.1', '10.6.0.2'), 999);
-  const b2 = u.cmds.length;
-  const r = await call('/api/guest', {}, { ip: '10.6.0.2' });
-  console.log(`# rejected request (${r.status} ${r.error}) cost ${u.cmds.length - b2} Redis command(s): ${JSON.stringify(u.cmds.slice(b2))}`);
-  assert.ok(u.cmds.length - b2 >= 1);
-  await app.close(); u.srv.close();
-});
-
-test('IPv6: textual forms – keys for addresses of one /64', async () => {
-  const keys64 = new Set(), keys48 = new Set();
-  for (let i = 1; i <= 40; i++) { const ip = `2001:db8::${i.toString(16)}`; keys64.add(A.ipKey(ip)); keys48.add(netKey(ip)); }
-  console.log(`# 40 addresses in 2001:db8:0:0::/64 (compressed '2001:db8::x') -> ${keys64.size} distinct per-IP keys, ${keys48.size} distinct /48 keys`);
-  const same = ['2001:db8:abcd::5', '2001:db8:abcd:0:1::5'].map(A.ipKey);
-  console.log(`# two addresses of 2001:db8:abcd:0::/64 -> per-IP keys ${JSON.stringify(same)}`);
-  const { app, call } = await boot();
-  let ok = 0; for (let i = 1; i <= 40; i++) if ((await call('/api/guest', {}, { ip: `2001:db8::${i.toString(16)}` })).status === 200) ok++;
-  console.log(`# /api/guest from 40 addresses of ONE /64 (2001:db8::x): ${ok} accounts created (per-/64 limit 30, auth limit 10/min)`);
-  // a /48 whose 3rd group is 0: compressed forms
-  const k3 = new Set(['2001:db8:0:1::1', '2001:db8::1:0:0:1', '2001:db8:0:2::5'].map(netKey));
-  console.log(`# three addresses in 2001:db8:0::/48 -> ${k3.size} distinct /48 keys: ${[...k3].join(' | ')}`);
-  await app.close();
-});
-
 test('names: blocked number codes masked; website cannot register guest-format names', async () => {
   for (const n of ['HappyPony1488', 'SunnyDuck88', 'CozyOwl69', 'KindPear420', 'CalmPlum666']) assert.equal(N.isSafeName(n), false, n);
   assert.equal(N.isSafeName('HappyPony1234'), true);
@@ -138,5 +106,171 @@ test('migration: an Upstash store starts from its own data only (no import of an
   const u = await fakeUpstash();
   const { app } = await boot({ store: upstashStore(u.url, 'x') });
   assert.equal(app.players.old_web_user, undefined);
+  await app.close(); u.srv.close();
+});
+
+
+// ---------------- re-review of 07377f5 ----------------
+const since = (u, i) => u.cmds.slice(i);
+
+test('R1: Upstash commands – success, genuinely refused per-IP request, global daily cap, restart', async () => {
+  const u = await fakeUpstash();
+  const env = { GUEST_PER_IP_DAY: '2', GUEST_GLOBAL_PER_DAY: '4' };
+  let { app, call } = await boot({ store: upstashStore(u.url, 'x'), env });
+  let i = u.cmds.length;
+  assert.equal((await call('/api/guest', {}, { ip: '10.8.0.1' })).status, 200);
+  console.log('# first guest of the day:', JSON.stringify(since(u, i)));
+  i = u.cmds.length; assert.equal((await call('/api/guest', {}, { ip: '10.8.0.1' })).status, 200);
+  console.log('# second guest:', JSON.stringify(since(u, i)));
+  i = u.cmds.length; const ref = await call('/api/guest', {}, { ip: '10.8.0.1' });   // 3rd from the same IP: per-IP cap 2
+  assert.equal(ref.status, 429);
+  console.log('# genuinely refused (per-IP cap) request cost:', since(u, i).length, JSON.stringify(since(u, i)));
+  assert.equal(since(u, i).filter((c) => c === 'INCR' || c === 'PEXPIRE').length, 0);
+  // global daily cap 4: two more guests from other IPs, then refusals
+  for (const ip of ['10.8.1.1', '10.8.2.1']) assert.equal((await call('/api/guest', {}, { ip })).status, 200);
+  i = u.cmds.length; const r5 = await call('/api/guest', {}, { ip: '10.8.3.1' });
+  console.log(`# 5th guest (global day cap 4) -> ${r5.status}, commands ${JSON.stringify(since(u, i))}`);
+  assert.equal(r5.status, 503);
+  i = u.cmds.length; for (let k = 0; k < 5; k++) await call('/api/guest', {}, { ip: `10.8.4.${k + 1}` });
+  const n = since(u, i).filter((c) => c === 'INCR' || c === 'PEXPIRE').length;
+  console.log('# 5 more refused after the cap:', n, 'counter commands');
+  assert.equal(n, 0);
+  await app.close();
+  // restart: the daily cap survives (RAM counters are empty, Redis is not)
+  ({ app, call } = await boot({ store: upstashStore(u.url, 'x'), env }));
+  i = u.cmds.length; const r6 = await call('/api/guest', {}, { ip: '10.8.5.1' });
+  console.log(`# after restart -> ${r6.status}, ${JSON.stringify(since(u, i).filter((c) => c !== 'HSET'))}`);
+  assert.equal(r6.status, 503);
+  await app.close(); u.srv.close();
+});
+
+test('R1 race: concurrent /api/guest from many IPs with Upstash latency – per-minute cap (30) and the hashing guard', async () => {
+  const u = await fakeUpstash({}, 40);
+  const { app, call } = await boot({ store: upstashStore(u.url, 'x') });
+  const i = u.cmds.length;
+  const rs = await Promise.all(Array.from({ length: 80 }, (_, k) => call('/api/guest', {}, { ip: `10.9.${k}.1` })));
+  const ok = rs.filter((r) => r.status === 200).length;
+  console.log(`# OBSERVATION 80 concurrent requests from 80 IPs: ${ok} guests created (GUEST_GLOBAL_PER_MIN=30); INCR sent: ${since(u, i).filter((c) => c === 'INCR').length}`);
+  await app.close(); u.srv.close();
+});
+
+test('R1 race at unit level: 80 concurrent Counters.take() with a 40 ms Redis', async () => {
+  const { Counters } = require('../../src/limits');
+  let incr = 0; const store = { incr: async () => { incr++; await new Promise((r) => setTimeout(r, 40)); return incr; } };
+  const c = new Counters({ store });
+  const rules = (k) => [{ name: 'ip:' + k, windowMs: DAY, max: 30 }, { name: 'all:min', windowMs: 60_000, max: 30, code: 'busy' }, { name: 'all:day', windowMs: DAY, max: 1500, persist: true, code: 'busy' }];
+  const res = await Promise.all(Array.from({ length: 80 }, (_, k) => c.take(rules(k))));
+  console.log(`# OBSERVATION concurrent take(): ${res.filter((r) => r === null).length} of 80 allowed with per-minute max 30`);
+});
+
+test('R3 adversarial: website accounts and guests with ANY progress are never pruned', async () => {
+  const clock = { t: Date.now() };
+  const { app, call } = await boot({ clock });
+  const mk = async (ip) => call('/api/guest', {}, { ip });
+  const w = await call('/api/register', { name: 'web_untouched', password: 'password123' }, { ip: '10.10.0.1' });
+  assert.equal(w.status, 200);
+  const g = {};
+  for (const k of ['buy', 'till', 'plant', 'chat', 'helped', 'helper', 'idle', 'loginonly']) g[k] = await mk(`10.10.1.${Object.keys(g).length + 1}`);
+  const act = (k, body) => call('/api/action', body, { tok: g[k].token, ip: '10.10.2.1' });
+  assert.equal((await act('buy', { type: 'buy', crop: 'carrot', qty: 1 })).ok, true);
+  assert.equal((await act('till', { type: 'till', plot: 1 })).ok, true);
+  assert.equal((await act('plant', { type: 'plant', plot: 0, crop: 'carrot' })).ok, true);
+  const c = await act('chat', { type: 'chat', text: 'Hello!' }); assert.equal(c.ok, true, JSON.stringify(c));
+  // another guest helps (tills) the 'helped' guest's plot: the helped guest did nothing itself
+  const ht = await call('/api/action', { type: 'helpTill', plot: 2, user: g.helped.name }, { tok: g.helper.token, ip: '10.10.2.2' });
+  console.log('# help-till on an untouched guest:', JSON.stringify(ht).slice(0, 120));
+  await call('/api/login', { name: g.loginonly.name, password: g.loginonly.password }, { ip: '10.10.2.3' });
+  clock.t += 400 * DAY;
+  const gone = app.pruneGuests(0);
+  assert.ok(app.players.web_untouched, 'website account pruned');
+  for (const k of ['buy', 'till', 'plant']) assert.ok(!gone.includes(g[k].name), `guest with progress (${k}) pruned`);
+  console.log('# OBSERVATION chat-only guest (no saved state) pruned:', gone.includes(g.chat.name));
+  if (ht.ok) { assert.ok(!gone.includes(g.helped.name), 'guest whose plot a friend tilled pruned'); assert.ok(!gone.includes(g.helper.name)); }
+  assert.ok(gone.includes(g.idle.name) && gone.includes(g.loginonly.name), 'untouched idle guests pruned');
+  assert.ok(gone.every((n) => [g.idle.name, g.loginonly.name, g.chat.name].includes(n)), 'something else pruned: ' + gone);
+  console.log('# pruned:', gone.length, 'of 8 guests (expected: idle, loginonly' + (ht.ok ? '' : ', helped, helper') + ')');
+  await app.close();
+});
+
+test('R4: an untouched guest that made a request a moment ago is not pruned in server-full mode; open stream protects', async () => {
+  const clock = { t: Date.now() };
+  const { app, call } = await boot({ clock });
+  const g = await call('/api/guest', {}, { ip: '10.11.0.1' });
+  clock.t += 59 * 60_000; await call('/api/me', null, { tok: g.token, ip: '10.11.0.1' });
+  clock.t += 2 * 60_000;
+  assert.deepEqual(app.pruneGuests(3600_000), []);
+  await app.close();
+});
+
+test('R4 residual: after a restart, last-seen comes from storage (written at most once a day for untouched guests)', async () => {
+  const clock = { t: Date.now() };
+  const u = await fakeUpstash();
+  let { app, call } = await boot({ store: upstashStore(u.url, 'x'), clock });
+  const g = await call('/api/guest', {}, { ip: '10.12.0.1' });
+  await call('/api/me', null, { tok: g.token, ip: '10.12.0.1' });
+  await app.close();
+  ({ app, call } = await boot({ store: upstashStore(u.url, 'x'), clock }));
+  clock.t += 20 * 3600_000; await call('/api/me', null, { tok: g.token, ip: '10.12.0.1' }); // active now (seen in RAM)
+  await app.close();                                                                      // normal stop: is 'seen' saved?
+  ({ app } = await boot({ store: upstashStore(u.url, 'x'), clock }));
+  clock.t += 5 * 60_000;
+  const gone = app.pruneGuests(3600_000);
+  console.log('# OBSERVATION untouched guest active 5 min before, after a restart, pruned in full mode:', gone.includes(g.name));
+  await app.close(); u.srv.close();
+});
+
+test('R5: IPv6 textual forms of one /64 give one key; /48 one key; IPv4-mapped -> IPv4', () => {
+  const same64 = ['2001:db8::1', '2001:db8:0:0::ffff', '2001:DB8:0:0:0:0:0:2', '2001:0db8:0000:0000:1:2:3:4', '[2001:db8::5]', '2001:db8::0.0.1.1'];
+  assert.equal(new Set(same64.map(A.ipKey)).size, 1, JSON.stringify(same64.map(A.ipKey)));
+  assert.equal(new Set(['2001:db8:abcd::5', '2001:db8:abcd:0:1::5'].map(A.ipKey)).size, 1);
+  assert.equal(new Set(['2001:db8:0:1::1', '2001:db8::1:0:0:1', '2001:db8:0:2::5', '2001:db8:0:ffff::'].map(netKey)).size, 1);
+  assert.equal(A.ipKey('::ffff:1.2.3.4'), '1.2.3.4'); assert.equal(A.ipKey('::ffff:0102:0304'), '1.2.3.4');
+  assert.equal(netKey('::ffff:1.2.3.4'), '1.2.3.0/24');
+  assert.notEqual(A.ipKey('2001:db8:0:1::1'), A.ipKey('2001:db8:0:2::1'));
+  for (const bad of ['1::2::3', 'zz::1', '1:2:3:4:5:6:7:8:9']) console.log(`# invalid ${bad} -> key ${A.ipKey(bad)}`);
+});
+
+test('saving: Upstash interval 30 s; dirty-only HSET; SIGTERM-style close saves; changes made BY OTHER players are saved', async () => {
+  const u = await fakeUpstash();
+  let { app, call } = await boot({ store: upstashStore(u.url, 'x') });
+  assert.equal(app.saveIntervalMs, 30000);
+  const a = await call('/api/guest', {}, { ip: '10.13.0.1' }); const b = await call('/api/guest', {}, { ip: '10.13.0.2' });
+  await app.flush();
+  const owner = app.players[a.name]; owner.createdAt -= 2 * 3600_000;
+  await call('/api/action', { type: 'till', plot: 0 }, { tok: a.token, ip: '10.13.0.1' });
+  await call('/api/action', { type: 'plant', plot: 0, crop: 'carrot' }, { tok: a.token, ip: '10.13.0.1' });
+  await app.flush();
+  const i = u.cmds.length;
+  const hw = await call('/api/action', { type: 'helpWater', plot: 0, user: a.name }, { tok: b.token, ip: '10.13.0.2' });
+  console.log('# helper waters owner plot:', JSON.stringify(hw).slice(0, 100));
+  await app.close(); // what server.js does on SIGTERM
+  console.log('# commands at close:', JSON.stringify(since(u, i)));
+  const saved = JSON.parse(u.h.get(a.name));
+  assert.ok(hw.ok, JSON.stringify(hw)); assert.deepEqual(saved.plots[0], JSON.parse(JSON.stringify(owner.plots[0])), 'helper change to the owner not in Redis after close');
+  ({ app } = await boot({ store: upstashStore(u.url, 'x') }));
+  assert.deepEqual(app.players[a.name].plots[0], owner.plots[0], 'owner plot after restart differs from what the helper left');
+  await app.close(); u.srv.close();
+});
+
+test('saving: a crash (no close) loses changes made since the last 30 s save (documented trade-off)', async () => {
+  const u = await fakeUpstash();
+  let { app, call } = await boot({ store: upstashStore(u.url, 'x') });
+  const a = await call('/api/guest', {}, { ip: '10.14.0.1' }); await app.flush();
+  await call('/api/action', { type: 'till', plot: 0 }, { tok: a.token, ip: '10.14.0.1' });
+  // simulate a crash: stop listening without close()/flush
+  const crashed = app;
+  crashed.server.closeAllConnections(); crashed.server.close();
+  ({ app } = await boot({ store: upstashStore(u.url, 'x') }));
+  console.log('# OBSERVATION till survived a crash within the 30 s window:', !!(app.players[a.name].tilled || [])[0]);
+  await app.close(); try { await crashed.close(); } catch { /* already closed */ } u.srv.close();
+});
+
+test('compat: data written by the 4134c84 server (same "players" hash, no new fields) loads; such accounts are never pruned', async () => {
+  const E = require('../../src/game/engine');
+  const old = E.newPlayer('old_web_player', Date.now() - 400 * DAY); Object.assign(old, { tokens: [], pw: { salt: '00', hash: '00' } });
+  const u = await fakeUpstash({ old_web_player: old, __meta: { goal: 100, points: 5, round: 2, buffUntil: 0, contrib: {} } });
+  const { app } = await boot({ store: upstashStore(u.url, 'x') });
+  assert.ok(app.players.old_web_player); assert.equal(app.village.round, 2);
+  assert.deepEqual(app.pruneGuests(0), []);
   await app.close(); u.srv.close();
 });
