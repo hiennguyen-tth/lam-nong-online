@@ -6,6 +6,8 @@ const zlib = require('node:zlib');
 const C = require('./game/config');
 const E = require('./game/engine');
 const A = require('./auth');
+const N = require('./game/names');
+const crypto = require('node:crypto');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
@@ -92,6 +94,7 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
   const ticketBuckets = new Map(); let hashing = 0; let lb = { t: 0, v: null };
   const authLimit = new A.WindowLimiter(10, 60_000);
   const regLimit = new A.WindowLimiter(C.REGISTER_PER_IP_DAY, 24 * 3600_000);
+  const guestLimit = new A.WindowLimiter(Number(env.GUEST_PER_IP_DAY) > 0 ? Number(env.GUEST_PER_IP_DAY) : C.GUEST_PER_IP_DAY, 24 * 3600_000);
   const streamLimit = new Map();                 // ip -> count
   const staticFiles = listFiles(publicDir);
   const staticCache = new Map();                 // đường dẫn(|ngôn ngữ) -> {tag, body, gz}
@@ -202,6 +205,25 @@ async function createApp({ store, env = process.env, now = () => Date.now(), pub
       Object.assign(pl, { tokens: [] }, { pw });
       players[b.name] = pl; byLower.set(b.name.toLowerCase(), b.name); placeOf(pl); dirty.add(b.name);
       return send(res, 200, { token: issueToken(pl) });
+    }
+    // Tài khoản khách (bản build cổng game Playgama): không cần đăng ký. Máy chủ tự đặt tên an toàn (src/game/names.js) và
+    // mật khẩu ngẫu nhiên; client lưu {name, password} trong bộ nhớ của cổng game để đăng nhập lại khi token hết hạn.
+    if (p === '/api/guest' && m === 'POST') {
+      if (!authLimit.hit(ip)) return send(res, 429, { error: 'rate_limited' });
+      if (Object.keys(players).length >= C.MAX_PLAYERS) return send(res, 503, { error: 'server_full' });
+      if (!guestLimit.hit(ip)) return send(res, 429, { error: 'register_limit' });
+      if (hashing >= 4) return busy(res);
+      const rnd = () => crypto.randomInt(0, 2 ** 32) / 2 ** 32;
+      let name = null;
+      for (let i = 0; i < 30 && !name; i++) { const n = N.guestName(rnd); if (A.validName(n) && !byLower.has(n.toLowerCase())) name = n; }
+      if (!name) return busy(res);
+      const password = A.newToken();
+      hashing++; let pw; try { pw = await A.hashPassword(password); } finally { hashing--; }
+      if (byLower.has(name.toLowerCase())) return busy(res);
+      const pl = E.newPlayer(name, now());
+      Object.assign(pl, { tokens: [], pw, guest: true });
+      players[name] = pl; byLower.set(name.toLowerCase(), name); placeOf(pl); dirty.add(name);
+      return send(res, 200, { token: issueToken(pl), name, password });
     }
     if (p === '/api/login' && m === 'POST') {
       if (!authLimit.hit(ip)) return send(res, 429, { error: 'rate_limited' });
