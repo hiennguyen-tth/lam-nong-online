@@ -188,6 +188,30 @@ RAM-only now, so that request is accepted (200) and costs 1 `INCR`.
 | N5 | README budget caveats (HSET per 50 players, logins, HGETALL size) | README |
 | N2, N4 | not changed (documented) | – |
 
+### v2 test run and package (commit `a9458ca`)
+
+`bash tests/playgama/run_all.sh` on `playgama-port-v2`: **overall PASS** – `npm test` 83 / 0 (builder 75 + reviewer 8
+server tests picked up by `node --test`), `targets_unchanged` PASS against `ced01a6`, `equivalence` PASS (55 files),
+browser suites smoke 125, offline 20, ads 21, storage 7, names_chat 12, lang 39, real_bridge 20, oldserver 7 (against
+`ced01a6`'s server code = live), bridge_init 16 = **267 passed / 0 failed**; 0 unexpected console errors, 0 requests
+outside archive + API. Storage: 28 actions / 60 s → 3 writes offline and 3 online.
+
+`dist/farm-village-playgama.zip` (55 files, 1,950,763 bytes, SHA-256 `45d3e146…057a24e4`) **differs in content from
+the accepted package built from `8448d65`** (22 of 55 files; the rest identical). Why:
+
+| Files | Reason |
+|---|---|
+| `game.js`, `index.html`, `style.css`, `i18n.js`, `i18n/*.json` (12) | `ced01a6`'s website/portal code: rewarded offer (🎬 HUD button, Shop row, 7 new strings), interstitial after Play, progress snapshot, `sheet-open` class, cache versions – plus this build's patches (single storage writer) |
+| `fvo-engine.js` | `ced01a6`'s `engine.adReward` / `adsLeft` and `AD_REWARD_*` config (offline mode uses the same rule) |
+| `playgama-bridge-config.json` | `ced01a6`'s config (interstitial minimum delay 60 s, rewarded placement `coins`, banners off) instead of `{"advertisement": {}}` |
+| `pg-ads.js` | `hasRewarded` / `selfThrottle` / no-op `save`/`load` for `ced01a6`'s game.js API |
+| `pg-net.js` | offline `adReward` |
+| `pg-ui.js` | 🎬 → Lucide `clapperboard` icon |
+| `pg.css` | HUD 🎬 button hidden ≤ 420 px (offer stays in the Shop) |
+
+So the zip on Playgama (from `8448d65`) is **not** this one; uploading v2 means a new upload and, ideally, a new
+independent review of the rewarded flow and the interstitial after Play.
+
 ## Not verified / open risks (summary)
 1. Real Playgama platform (ads, pause events, cloud storage, CSP/iframe rules, whether calls to our API host are
    allowed) – needs the cabinet sandbox.
